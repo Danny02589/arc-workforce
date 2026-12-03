@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARC Workforce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the old ARC Workforce Power App, rebuilt. IDEA: same navy side rail, white cards, Excel-style status fills.
+   PICTURE: the week grid. COLOUR: navy rail, light grey page, blue actions, status fills from the old app. TYPE: Open Sans. LAYOUT: rail + card. */
+:root{color-scheme:light dark;--bg:light-dark(#F5F8FC,#0d141f);--card:light-dark(#fff,#152033);--ink:light-dark(#1F2A37,#e6ecf3);--mut:light-dark(#6B7785,#9aa7b6);--line:light-dark(#E3E8EF,#26344a);--navy:#111C2D;--g:#2F6BE8;--gd:light-dark(#1d7a3a,#7ddc9a);--pk:light-dark(#FFC7CE,#5a2530);--pki:light-dark(#9c1c2c,#ffc7ce);--warn:light-dark(#9a5b00,#ffd699);--teal:#2B8FA4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Open Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>
+/* GitHub storage adapter: gives the app the same db / user / downloads calls it uses inside Claude,
+   but keeps the data as JSON files in a private GitHub repo.
+   Files: data/emp.json, data/sched.json, data/att/YYYY-MM.json, data/prod/YYYY-MM.json */
+(function(){
+  const CFG_KEY='arcwf.cfg';
+  const DEF={owner:'Danny02589',repo:'arc-workforce-data',branch:'main'};
+  const POLL_MS=45000;
+  let cfg=null;try{cfg=JSON.parse(localStorage.getItem(CFG_KEY)||'null')}catch(e){}
+  const api=(p,o={})=>fetch('https://api.github.com/repos/'+cfg.owner+'/'+cfg.repo+'/'+p,{...o,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28',...(o.headers||{})},cache:'no-store'});
+  const b64e=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
+  const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+  const err=(code,message)=>Object.assign(new Error(message),{code,message});
+
+  // ---- file cache with sha
+  const files={}; // path -> {data, sha, at}
+  async function readFile(path,force){const f=files[path];if(f&&!force&&Date.now()-f.at<POLL_MS)return f;
+    const r=await api('contents/'+path+'?ref='+cfg.branch);
+    if(r.status==404){files[path]={data:{},sha:null,at:Date.now()};return files[path]}
+    if(r.status==401||r.status==403)throw err('revoked','GitHub refused the access key ('+r.status+')');
+    if(!r.ok)throw err('unavailable','GitHub read failed ('+r.status+')');
+    const j=await r.json();let data={};
+    if(j.content)data=JSON.parse(b64d(j.content)||'{}');
+    else if(j.download_url||j.git_url){const b=await api('git/blobs/'+j.sha);const bj=await b.json();data=JSON.parse(b64d(bj.content)||'{}')}
+    files[path]={data,sha:j.sha,at:Date.now()};return files[path]}
+  const queues={};
+  function writeFile(path,mutate,msg){const run=async()=>{for(let a=0;a<5;a++){const f=await readFile(path,a>0);const data=structuredClone(f.data);mutate(data);
+      const r=await api('contents/'+path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg||('Update '+path),content:b64e(JSON.stringify(data)),branch:cfg.branch,...(f.sha?{sha:f.sha}:{})})});
+      if(r.ok){const j=await r.json();files[path]={data,sha:j.content.sha,at:Date.now()};notify(path);return}
+      if(r.status==409||r.status==422){await new Promise(z=>setTimeout(z,300+Math.random()*700));continue}
+      if(r.status==401||r.status==403)throw err('revoked','GitHub refused the save ('+r.status+'). Check this PC\'s access key.');
+      throw err('unavailable','GitHub save failed ('+r.status+')')}
+    throw err('unavailable','Too many people saving at once. Try again.')};
+    const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
+
+  // ---- path mapping
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
+  const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
+  const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
+
+  // ---- listeners
+  const listeners=new Set();
+  function notify(path){for(const l of listeners)if(l.paths().includes(path))l.fire()}
+  setInterval(async()=>{if(document.hidden)return;const ps=new Set();for(const l of listeners)l.paths().forEach(p=>ps.add(p));
+    for(const p of ps){const old=files[p]&&files[p].sha;try{const f=await readFile(p,true);if(f.sha!==old)notify(p)}catch(e){}}},POLL_MS);
+
+  function docRef(path){const [col,id]=path.split('/');const fp=fileFor(col,id);
+    return {id,path,
+      async get(){const f=await readFile(fp);return snapDoc(id,f.data[id]??null)},
+      set(o){return writeFile(fp,d=>{d[id]=o},'Set '+path)},
+      async update(o){const f=await readFile(fp,true);if(f.data[id]==null)throw err('invalid_argument','Document does not exist');return writeFile(fp,d=>{if(d[id]==null)throw err('invalid_argument','Document does not exist');merge(d[id],structuredClone(o))},'Update '+path)},
+      delete(){return writeFile(fp,d=>{delete d[id]},'Delete '+path)},
+      onSnapshot(next,error){const l={paths:()=>[fp],fire:async()=>{try{next(await this.get())}catch(e){error&&error(e)}}};l.fire=l.fire.bind(this);listeners.add(l);l.fire();return()=>listeners.delete(l)},
+      collection(){throw err('invalid_argument','Subcollections are not supported')}}}
+  function query(col,filters){const q={
+      where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
+      paths(){if(col=='emp'||col=='sched')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+        for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
+        return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
+      async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
+          if(filters.every(([fl,op,v])=>{const x=d[fl];return op=='>='?x>=v:op=='<='?x<=v:op=='>'?x>v:op=='<'?x<v:op=='=='?x==v:op=='!='?x!=v:true}))out.push(snapDoc(id,d))}}
+        out.sort((a,b)=>a.id<b.id?-1:1);return {docs:out,size:out.length,empty:!out.length,docChanges:()=>[],metadata:{fromCache:false,hasPendingWrites:false}}},
+      onSnapshot(next,error){const l={paths:q.paths,fire:async()=>{try{next(await q.get())}catch(e){error&&error(e)}}};listeners.add(l);l.fire();return()=>listeners.delete(l)},
+      doc(id){return docRef(col+'/'+(id||('n'+Date.now().toString(36))))},
+      async add(o){const r=docRef(col+'/n'+Date.now().toString(36));await r.set(o);return r}};return q}
+  const db={doc:docRef,collection:c=>query(c,[])};
+  const user={isOwner:async()=>true,canEdit:async()=>true,can:async()=>true,id:async()=>cfg&&cfg.owner,me:async()=>({id:cfg&&cfg.owner,name:''})};
+  const downloads={async save({filename,data}){const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return {status:'saved'}}};
+
+  // ---- connect screen
+  function connectScreen(msg){const d=document.createElement('div');d.id='ghc';d.innerHTML=`<style>#ghc{position:fixed;inset:0;background:#111C2D;display:grid;place-items:center;z-index:99;font-family:"Open Sans",system-ui,sans-serif}#ghc form{background:#fff;color:#1F2A37;border-radius:14px;padding:24px;width:min(440px,92vw);display:grid;gap:10px}#ghc h2{margin:0;font-size:22px}#ghc input{border:1px solid #cfd8e3;border-radius:8px;padding:9px 10px;font-size:15px}#ghc button{background:#2F6BE8;color:#fff;border:0;border-radius:8px;padding:10px;font-weight:700;font-size:15px;cursor:pointer}#ghc p{margin:0;font-size:13px;color:#6B7785}#ghc .e{color:#b3172d;font-weight:600}</style>
+      <form><h2>◆ ARC Workforce</h2><p>Connect this PC to the attendance data. You only do this once per PC.</p>
+      <label><p>Access key</p><input name="t" type="password" autocomplete="off" required placeholder="github_pat_…"></label>
+      <details><summary style="font-size:13px;color:#6B7785;cursor:pointer">Data location</summary><label><p>Owner</p><input name="o" value="${(cfg&&cfg.owner)||DEF.owner}"></label><label><p>Data repo</p><input name="r" value="${(cfg&&cfg.repo)||DEF.repo}"></label></details>
+      ${msg?`<p class="e"></p>`:''}<button>Connect</button><p>Ask the app owner for an access key. It only opens the ARC attendance data.</p></form>`;
+    document.body.appendChild(d);if(msg)d.querySelector('.e').textContent=msg;
+    d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const f=ev.target;const c={owner:f.o.value.trim(),repo:f.r.value.trim(),branch:'main',token:f.t.value.trim()};
+      const r=await fetch('https://api.github.com/repos/'+c.owner+'/'+c.repo,{headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});
+      if(!r.ok){d.remove();return connectScreen('That key could not open '+c.owner+'/'+c.repo+' ('+r.status+').')}
+      try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(e){}location.reload()}}
+  window.arcDisconnect=()=>{try{localStorage.removeItem(CFG_KEY)}catch(e){}location.reload()};
+  const ready=cfg&&cfg.token?Promise.resolve(true):new Promise(()=>{document.addEventListener('DOMContentLoaded',()=>connectScreen())});
+  window.claude={use:async n=>{await ready;return n=='db'?db:n=='user'?user:n=='downloads'?downloads:null}};
+})();
+
+</script>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:100vh}
+.side{background:var(--navy);color:#dfe6ef;display:flex;flex-direction:column;padding:18px 12px;position:sticky;top:0;height:100vh}
+.brand{font-weight:800;font-size:17px;line-height:1.1;color:#fff;padding:0 8px 14px;border-bottom:1px solid #2a3a52;margin-bottom:12px;letter-spacing:.02em}
+.brand span{display:block}
+nav{display:flex;flex-direction:column;gap:4px}
+nav button{all:unset;cursor:pointer;padding:10px 12px;border-radius:8px;font-weight:600;color:#c9d3df;min-height:24px}
+nav button::before{content:"○ ";font-size:11px}
+nav button:hover{background:#1b2a40;color:#fff}
+nav button[aria-selected=true]{background:#22344f;color:#fff}
+nav button[aria-selected=true]::before{content:"● ";color:#4ad3a0}
+.side .sp{flex:1}
+.shiftbtn{background:#2F6BE8;color:#fff;border:0;border-radius:8px;padding:9px;font-weight:700;cursor:pointer;width:100%}
+.side small{display:block;color:#8494a9;margin-top:8px;padding:0 4px}
+main{padding:20px clamp(12px,2.4vw,28px) 40px}
+.panel{background:var(--card);border-radius:14px;box-shadow:0 1px 3px #0001,0 8px 24px #0f1c2d0d;padding:18px clamp(12px,2vw,22px)}
+.hd{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:12px}
+.hd h1{margin:0;font-size:28px;font-weight:800;line-height:1.1;margin-right:auto}
+.hd h1 small{display:block;font-size:12px;font-weight:400;color:var(--mut);margin-top:3px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:2px}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:38px;font-size:14px}
+textarea{min-height:90px;width:100%}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 14px;min-height:38px;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.btn.dark{background:#111C2D;border-color:#111C2D;color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.note{font-size:12px;color:var(--mut)}
+.msg{padding:10px 14px;border-radius:8px;background:var(--pk);color:var(--pki);margin-bottom:12px;font-weight:600}
+.msg.ok{background:light-dark(#C6EFCE,#173d24);color:var(--gd)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
+.stats b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--mut)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;background:var(--card);position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--bg)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--bg);border:1px solid var(--line)}
+.s-Present{background:#C6EFCE;color:#1d5a2c;border-color:transparent}
+.s-Absent{background:#FFC7CE;color:#8a1626;border-color:transparent}.s-No-Call{background:#E57373;color:#fff;border-color:transparent}
+.s-Late{background:#FFD699;color:#7a4a00;border-color:transparent}.s-Early-Departure{background:#E4C7F1;color:#5b2a75;border-color:transparent}
+.s-Vacation{background:#BDD7EE;color:#1f4a75;border-color:transparent}.s-OFF{background:#D9D9D9;color:#444;border-color:transparent}
+.s-off{opacity:.55}
+td select{min-height:34px;padding:4px 8px;font-size:13px}
+td input[type=text]{min-height:34px;padding:4px 8px;font-size:13px;width:100%;min-width:140px}
+.dim{color:var(--mut)}
+dialog{border:0;border-radius:14px;padding:0;max-width:620px;width:calc(100% - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#0f1c2d99}
+dialog form{padding:20px}
+dialog h2{margin:0 0 4px;font-size:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 label,.full label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
+.checks{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0}
+.checks label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink)}
+.checks input{min-height:auto;width:18px;height:18px}
+.sch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:6px}
+.sch label{font-size:11px}.sch input{padding:4px;font-size:13px;min-height:34px}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;background:var(--bg)}
+.hidden{display:none!important}
+@media(max-width:760px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}.brand{border:0;margin:0;padding:0 8px 0 0}nav{flex-direction:row;flex-wrap:wrap}.side .sp,.side small{display:none}.shiftbtn{width:auto;padding:9px 14px}}
+@media(max-width:600px){.grid2{grid-template-columns:1fr}.sch{grid-template-columns:repeat(4,1fr)}table{font-size:13px}}
+</style>
+<div class="app">
+<aside class="side">
+  <div class="brand">◆ ARC<span>WORKFORCE</span></div>
+  <nav role="tablist">
+    <button role="tab" data-v="grid" aria-selected="true">Attendance</button>
+    <button role="tab" data-v="roster">Employees</button>
+    <button role="tab" data-v="staff">Staffing</button>
+    <button role="tab" data-v="prod">Productivity</button>
+    <button role="tab" data-v="report">Reports</button>
+  </nav>
+  <div class="sp"></div>
+  <button class="shiftbtn" id="shiftAll">Shift: All ⟳</button>
+  <small id="who">Austin Super Center</small><small><a href="#" onclick="arcDisconnect();return false" style="color:#8494a9">Disconnect this PC</a></small>
+</aside>
+<main>
+  <div id="status" class="msg hidden"></div>
+  <div id="seedBox" class="hidden drop" style="margin-bottom:16px">
+    <b>The app is empty.</b> <span class="note">Load the roster and attendance copied from SharePoint (one time, owner only).</span><br><br>
+    <button class="btn pri" id="seedBtn">Load SharePoint data</button> <span id="seedProg" class="note"></span>
+  </div>
+
+  <section id="v-grid" class="panel">
+<style>
+.wk{display:flex;align-items:center;gap:8px}.wk b{min-width:150px;text-align:center;font-weight:600}
+.wk .btn{min-width:38px;padding:7px 10px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.legend span{padding:4px 12px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.gw{overflow:auto;max-height:calc(100vh - 200px);border-top:1px solid var(--line)}
+table.g{border-collapse:separate;border-spacing:0;width:100%;min-width:980px}
+table.g th,table.g td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap;background:var(--card)}
+table.g thead th{position:sticky;top:0;z-index:2;font-size:11px;font-weight:700;color:var(--mut);padding:10px 4px;cursor:pointer;text-transform:uppercase}
+table.g thead th.tday{background:light-dark(#E3F4F1,#123a39);color:var(--teal)}
+table.g td.nm,table.g th.nm{position:sticky;left:0;z-index:1;text-align:left;padding:6px 10px;min-width:170px;font-weight:600;cursor:default}
+table.g thead th.nm{z-index:3}
+table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
+.cc{display:flex;align-items:center;gap:3px;justify-content:center}
+.cc select{appearance:none;-webkit-appearance:none;width:66px;min-height:32px;padding:4px 22px 4px 8px;border-radius:4px;border:0;font-size:12px;font-weight:700;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23526172' stroke-width='1.8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center;background-color:transparent;color:var(--mut)}
+.cc select.s-P{background-color:#C6EFCE;color:#1d5a2c}.cc select.s-A{background-color:#FFC7CE;color:#8a1626}.cc select.s-L{background-color:#FFD699;color:#7a4a00}
+.cc select.s-ED{background-color:#E4C7F1;color:#5b2a75}.cc select.s-NC{background-color:#E57373;color:#fff}.cc select.s-V{background-color:#BDD7EE;color:#1f4a75}.cc select.s-OFF{background-color:#D9D9D9;color:#333}
+.ni{all:unset;cursor:pointer;width:20px;height:20px;display:grid;place-items:center;border-radius:4px;color:#B8C2CF;position:relative}
+.ni:hover{background:var(--bg)}.ni.on{color:var(--teal)}
+.ni .ck{position:absolute;right:-3px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:var(--teal);color:#fff;font-size:8px;line-height:11px;text-align:center;font-weight:800}
+.mc{display:inline-flex;gap:3px}.mc i{font-style:normal;font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px}
+.mc .a{background:#FFC7CE;color:#8a1626}.mc .l{background:#FFD699;color:#7a4a00}.mc .x{background:#C6EFCE;color:#1d5a2c}
+.mc i.z{opacity:.55}
+.sw{display:flex;align-items:center;gap:10px;margin:14px 0 6px;font-weight:600}
+.sw input{width:42px;height:22px;min-height:auto;appearance:none;background:#cbd5e1;border-radius:99px;position:relative;cursor:pointer;border:0;padding:0}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--teal)}.sw input:checked::after{left:23px}
+</style>
+    <div class="hd">
+      <h1>Attendance<small>Daily status by employee · changes save automatically</small></h1>
+      <button class="btn pri" id="gUpload">Upload punches</button>
+      <div class="wk"><button class="btn" id="gPrev" aria-label="Previous week">‹</button><b id="gRange"></b><button class="btn" id="gNext" aria-label="Next week">›</button></div>
+      <button class="btn dark" id="gToday">Today</button>
+    </div>
+    <div class="bar">
+      <input id="gQ" placeholder="Search employee..." style="width:200px">
+      <div class="legend"><span class="s-Present">P - Present</span><span class="s-Absent">A - Absent</span><span class="s-Late">L - Late</span><span class="s-Early-Departure">ED - Early departure</span><span class="s-Vacation">V - Vacation</span><span class="s-OFF">OFF - Day off</span><span class="s-No-Call">NC - No call</span></div>
+    </div>
+    <div class="gw"><table class="g"><thead id="gHead"></thead><tbody id="gBody"></tbody></table></div>
+  </section>
+
+  <dialog id="cDlg"><form method="dialog" id="cForm">
+    <h2>Note</h2>
+    <div class="note" id="cWho"></div>
+    <label class="sw"><input type="checkbox" id="cEx"> Excused</label>
+    <div class="note" style="margin-bottom:10px">Excused absences, lates and early departures don't count against the person.</div>
+    <div class="full"><label>Note<textarea id="cNote" placeholder="Reason, who approved it, doctor's note…"></textarea></label></div>
+    <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="save" id="cSave">Save</button></div>
+  </form></dialog>
+
+  <section id="v-daily" class="panel hidden">
+    <div class="hd"><h1>Day list<small>One day, every active employee</small></h1><button class="btn" data-back>‹ Back to attendance</button></div>
+    <div class="bar">
+      <label>Date<input type="date" id="dDate"></label>
+      <label>Shift<select id="dShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
+      <label>Search<input id="dQ" placeholder="Name or ID"></label>
+      <button class="btn" id="dPrev">◀ Day</button><button class="btn" id="dNext">Day ▶</button>
+      <button class="btn" id="dFill">Mark blanks Present</button>
+    </div>
+    <div class="stats" id="dStats"></div>
+    <div class="scroll"><table><thead><tr><th>Employee</th><th>ID</th><th>Shift</th><th>Status</th><th>Excused</th><th>Note</th></tr></thead><tbody id="dRows"></tbody></table></div>
+    <p class="note">Changes save as you make them. Only active employees are listed.</p>
+  </section>
+
+  <section id="v-import" class="panel hidden">
+    <div class="hd"><h1>Upload punches<small>NGTeco time clock export</small></h1><button class="btn" data-back>‹ Back to attendance</button></div>
+    <div class="bar">
+      <label>Which shift is this file for?<select id="iShift"><option value="">Pick the shift</option><option>1st</option><option>2nd</option><option value="both">Both shifts</option></select></label>
+      <label>1st shift start<input type="time" id="iS1" value="06:00"></label>
+      <label>2nd shift start<input type="time" id="iS2" value="14:30"></label>
+      <label>Grace (min)<input type="number" id="iGr" value="15" min="0" max="60" style="width:90px"></label>
+    </div>
+    <div class="drop">
+      <p style="margin-top:0"><b>Upload the NGTeco punch export</b> (Excel or CSV).</p>
+      <input type="file" id="iFile" accept=".csv,.xlsx,.xls">
+      <p class="note">Punches before 4:00 AM count toward the day before. Special schedules override the shift start. Vacation and OFF days are left alone, and notes and excused flags are kept.</p>
+    </div>
+    <div id="iMap" class="bar hidden" style="margin-top:14px"></div>
+    <div id="iPrev" style="margin-top:14px"></div>
+  </section>
+
+  <section id="v-report" class="panel hidden">
+    <div class="hd"><h1>Attendance report<small>Active employees only</small></h1></div>
+    <div class="bar">
+      <label>From<input type="date" id="rFrom"></label>
+      <label>To<input type="date" id="rTo"></label>
+      <label>Shift<select id="rShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
+      <button class="btn pri" id="rRun">Run report</button>
+      <button class="btn dl" id="rXls">Export to Excel</button>
+      <button class="btn dl" id="rPrint">Print / PDF file</button>
+    </div>
+    <div id="rSum" class="note" style="margin-bottom:10px"></div>
+    <div class="stats" id="rStats"></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Scheduled days</th><th class="n">Absent</th><th class="n">No call</th><th class="n">Unexcused</th><th class="n">Late</th><th class="n">Early dep.</th><th class="n">Vacation/OFF</th><th class="n">Attendance</th><th class="n">Books</th><th class="n">Books/hr</th></tr></thead><tbody id="rRows"></tbody></table></div>
+    <p class="note">Active employees only. Scheduled days are weekdays from the person's first record in the range, minus Vacation/OFF days. Attendance = 1 − (Absent + No call) ÷ scheduled days. Click a row for that person's days.</p>
+  </section>
+
+  <section id="v-prod" class="panel hidden">
+    <div class="hd"><h1>Productivity<small>Daily totals per person from the scan sheets</small></h1></div>
+    <div class="bar">
+      <label>From<input type="date" id="pFrom"></label>
+      <label>To<input type="date" id="pTo"></label>
+      <label>Shift<select id="pShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
+      <label>Project<select id="pProj"><option value="">Press + Hubble</option><option value="pb">Press</option><option value="hb">Hubble</option></select></label>
+      <label>Sort by<select id="pSort"><option value="b">Books</option><option value="bph">Books per hour</option><option value="pg">Pages</option><option value="v">Book value</option><option value="fp">QC fail %</option><option value="n">Name</option></select></label>
+      <button class="btn pri" id="pRun">Show</button>
+      <button class="btn dl" id="pXls">Export to Excel</button>
+    </div>
+    <div id="pSum" class="note" style="margin-bottom:10px"></div>
+    <div class="stats" id="pStats"></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Days</th><th class="n">Books</th><th class="n">Press</th><th class="n">Hubble</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th><th class="n">Fail %</th><th class="n">Book value</th></tr></thead><tbody id="pRows"></tbody></table></div>
+    <p class="note">Daily totals per person, from the scan sheets. Hours run from first to last scan, minus the break. Click a row for that person's days.</p>
+  </section>
+
+  <section id="v-staff" class="panel hidden">
+<style>
+.kpi{border-left:4px solid #2BBF9F;padding:4px 0 4px 16px;margin:6px 0 18px}
+.kpi small{display:block;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.kpi b{display:block;font-size:40px;font-weight:800;line-height:1.1}
+.cards{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.cardb{background:var(--bg);border-radius:14px;padding:16px 18px}
+.cardb h2{margin:0 0 14px;font-size:18px;font-weight:700}
+.brow{display:grid;grid-template-columns:110px minmax(0,1fr) 84px;align-items:center;gap:12px;margin:10px 0;font-weight:600}
+.brow .tr{height:14px;background:light-dark(#e6ebf2,#24324a);border-radius:2px;overflow:hidden}
+.brow .tr i{display:block;height:100%;background:#2BBF9F}
+.brow span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.alist{display:grid;gap:8px}
+.alist div{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600}
+.alist b{font-size:20px;min-width:34px;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.cards{grid-template-columns:1fr}}
+</style>
+    <div class="hd">
+      <h1>Attendance &amp; staffing<small>Austin Super Center · Coverage, attendance and staffing levels</small></h1>
+      <select id="sPer" aria-label="Period"><option value="today">Today</option><option value="yday">Yesterday</option><option value="week">This week</option><option value="month">This month</option></select>
+    </div>
+    <div class="kpi"><small>Attendance rate</small><b id="sRate">—</b><span class="note" id="sRateN"></span></div>
+    <div class="cards">
+      <div class="cardb"><h2>Staffing by shift</h2><div id="sShift"></div></div>
+      <div class="cardb"><h2>Attendance</h2><div class="alist" id="sCounts"></div></div>
+    </div>
+    <div class="cardb">
+      <h2>By agency</h2>
+      <div id="sAgBars"></div>
+      <div class="scroll" style="margin-top:14px;background:var(--card)"><table class="stack"><thead><tr><th>Agency</th><th class="n">Active</th><th class="n">1st</th><th class="n">2nd</th><th class="n" id="sPresH">Present</th><th class="n">Attendance</th><th class="n">Absent</th><th class="n">No call</th><th class="n">Late</th><th class="n">Early dep.</th><th class="n">Vacation/OFF</th><th class="n">Not marked</th></tr></thead><tbody id="sAg"></tbody></table></div>
+      <div class="bar" style="margin:12px 0 0"><button class="btn dl" id="sXls">Export to Excel</button><span class="note">Present counts Present, Late and Early departure. Attendance = present ÷ (present + absent + no call); Vacation/OFF days don't count.</span></div>
+    </div>
+  </section>
+
+  <section id="v-roster" class="panel hidden">
+    <div class="hd"><h1>Employees<small>Roster, shifts and setup</small></h1></div>
+    <div class="bar">
+      <label>Search<input id="eQ" placeholder="Name, ID, username"></label>
+      <label>Show<select id="eAct"><option value="1">Active</option><option value="0">Inactive</option><option value="">Everyone</option></select></label>
+      <label>Shift<select id="eShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
+      <label>Agency<select id="eAg"><option value="">All agencies</option></select></label>
+      <button class="btn pri" id="eAdd">Add employee</button>
+      <button class="btn dl" id="eXls">Export to Excel</button>
+    </div>
+    <div class="stats" id="eStats"></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>ID</th><th>Agency</th><th>Shift</th><th>Username</th><th>Phone</th><th>Status</th><th>Setup</th></tr></thead><tbody id="eRows"></tbody></table></div>
+  </section>
+</main>
+</div>
+
+<dialog id="eDlg"><form method="dialog" id="eForm">
+  <h2 id="eTitle">Employee</h2>
+  <div class="grid2">
+    <label>Name*<input name="name" required></label>
+    <label>NGTeco person ID<input name="empId"></label>
+    <label>Agency<input name="agency" list="agList"></label>
+    <label>Shift<select name="shift"><option>1st</option><option>2nd</option></select></label>
+    <label>Department<input name="dept"></label>
+    <label>Username<input name="username"></label>
+    <label>Phone<input name="phone" type="tel"></label>
+    <label>Email<input name="email" type="email"></label>
+    <label>Birthday<input name="birthday" type="date"></label>
+  </div>
+  <div class="checks">
+    <label><input type="checkbox" name="active"> Active</label>
+    <label><input type="checkbox" name="onboarded"> Onboarded</label>
+    <label><input type="checkbox" name="whitelisted"> Whitelisted</label>
+    <label><input type="checkbox" name="setup"> Setup complete</label>
+  </div>
+  <div class="full"><label>Special schedule start times (leave blank for the normal shift start)</label>
+    <div class="sch" id="eSch"></div></div>
+  <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" id="eSave" value="save">Save</button></div>
+</form></dialog>
+<datalist id="agList"></datalist>
+
+<dialog id="uDlg"><form method="dialog" id="uForm">
+  <h2>New people in this punch file</h2>
+  <p class="note" style="margin:0 0 12px">These IDs punched in but aren't on the roster. Add them so their attendance is tracked? Check the name, agency and shift first.</p>
+  <div class="scroll"><table><thead><tr><th style="width:36px"></th><th>NGTeco ID</th><th>Name</th><th>Agency</th><th>Shift</th></tr></thead><tbody id="uRows"></tbody></table></div>
+  <div class="acts"><button class="btn" value="cancel" formnovalidate>Not now</button><button class="btn pri" value="save" id="uSave">Add to roster</button></div>
+</form></dialog>
+<dialog id="pDlg"><form method="dialog"><h2 id="pTitle"></h2><div id="pBody"></div><div class="acts"><button class="btn">Close</button></div></form></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STAT=['Present','Absent','Late','Early Departure','Vacation','OFF','No Call'];
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return ymd(d)};
+const today=ymd(new Date());
+const cls=s=>'pill s-'+String(s||'').replace(/\s+/g,'-');
+let db=null, user=null, downloads=null, canWrite=false, isOwner=false;
+let EMP={}, SCH={}, dayDoc={}, dayUnsub=null;
+const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?' ok':'');clearTimeout(show.t);if(ok)show.t=setTimeout(()=>m.className='msg hidden',4000)};
+
+// ---------- tabs
+const view=v=>{$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==(['daily','import'].includes(v)?'grid':v)));$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
+$$('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['grid','daily','import','report','prod','roster','staff'].includes(v))view(v)});
+
+// ---------- helpers
+const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
+const schedFor=(k,dateStr)=>{const dn=DAYS[parseD(dateStr).getDay()];const s=Object.values(SCH).find(x=>x.emp==k&&x.day==dn&&x.start);return s?s.start:null};
+const toMin=t=>{if(!t)return null;const m=String(t).trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])?$/);if(!m)return null;let h=+m[1];const ap=m[3]&&m[3].toUpperCase();if(ap=='PM'&&h<12)h+=12;if(ap=='AM'&&h==12)h=0;return h*60+ +m[2]};
+const fmtMin=m=>{m=((m%1440)+1440)%1440;let h=Math.floor(m/60),ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+pad(m%60)+' '+ap};
+
+async function setDay(date,k,val){ // val {s,x,n} or null to clear
+  const ref=db.doc('att/'+date);
+  const body={date,r:{[k]:val===null?null:val}};
+  try{await ref.update(body)}catch(e){
+    if(e&&e.code=='invalid_argument'){const snap=await ref.get();if(snap.exists)throw e;await ref.set({date,r:val?{[k]:val}:{}})}else throw e}
+}
+
+// ---------- GRID (week, like the old app)
+const CODES=['P','A','L','ED','NC','V','OFF'];
+const C2S={P:'Present',A:'Absent',L:'Late',ED:'Early Departure',NC:'No Call',V:'Vacation',OFF:'OFF'};
+const S2C=Object.fromEntries(Object.entries(C2S).map(([c,s])=>[s,c]));
+let SHIFT='',gDocs={},gUnsub=null,cellSel=null;
+const monday=s=>{const d=parseD(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
+let gWeek=monday(today);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtD=s=>{const d=parseD(s);return MON[d.getMonth()]+' '+d.getDate()};
+const noteSvg='<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h7l3 3v9H3z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.3"/></svg>';
+function gMonth(){const days=[...Array(7)].map((_,i)=>addDays(gWeek,i));return (days.includes(today)?today:gWeek).slice(0,7)}
+function renderGrid(){const days=[...Array(7)].map((_,i)=>addDays(gWeek,i)),q=$('#gQ').value.trim().toLowerCase(),mo=gMonth();
+  const end=days[6];$('#gRange').textContent=fmtD(gWeek)+' – '+fmtD(end)+', '+end.slice(0,4);
+  $('#gHead').innerHTML='<tr><th class="nm">Employee</th>'+days.map(d=>`<th data-d="${d}" class="${d==today?'tday':''}" title="Open ${d} as a list">${DAYS[parseD(d).getDay()].slice(0,3)} ${+d.slice(8)}</th>`).join('')+`<th>${MON[+mo.slice(5)-1]}</th></tr>`;
+  const list=active().filter(e=>(!SHIFT||e.shift==SHIFT)&&(!q||(e.name+' '+e.empId).toLowerCase().includes(q)));
+  const mdocs=Object.values(gDocs).filter(d=>d.date&&d.date.slice(0,7)==mo);
+  const dis=canWrite?'':' disabled';
+  $('#gBody').innerHTML=list.map(e=>{let a=0,l=0,x=0;mdocs.forEach(d=>{const v=(d.r||{})[e.k];if(!v||!v.s)return;if(v.s=='Absent'||v.s=='No Call')a++;if(v.s=='Late')l++;if(v.x)x++});
+    const cells=days.map(d=>{const v=((gDocs[d]||{}).r||{})[e.k]||{};const c=S2C[v.s]||'';const on=v.x||v.n;
+      return `<td class="${d==today?'tday':''}"><div class="cc"><select class="${c?'s-'+c:''}" data-k="${esc(e.k)}" data-d="${d}" aria-label="${esc(e.name)} ${d}"${dis}><option value="">–</option>${CODES.map(k=>`<option${k==c?' selected':''}>${k}</option>`).join('')}</select><button class="ni${on?' on':''}" data-k="${esc(e.k)}" data-d="${d}" title="${esc(v.n||(v.x?'Excused':'Add note / excuse'))}">${noteSvg}${v.x?'<span class="ck">✓</span>':''}</button></div></td>`}).join('');
+    return `<tr><td class="nm">${esc(e.name)}</td>${cells}<td><span class="mc"><i class="a${a?'':' z'}">A ${a}</i><i class="l${l?'':' z'}">L ${l}</i><i class="x${x?'':' z'}">EX ${x}</i></span></td></tr>`}).join('')||'<tr><td class="nm dim" colspan="9">No one matches.</td></tr>'}
+function subGrid(){if(!db)return;gUnsub&&gUnsub();gDocs={};renderGrid();const end=addDays(gWeek,6),mo=gMonth();
+  const from=[gWeek,mo+'-01'].sort()[0],to=[end,mo+'-31'].sort()[1];const t=setTimeout(()=>show('Still loading this week…'),10000);
+  gUnsub=db.collection('att').where('date','>=',from).where('date','<=',to).onSnapshot(s=>{clearTimeout(t);gDocs={};s.docs.forEach(d=>gDocs[d.id]=d.data());const a=document.activeElement;if(!(a&&a.tagName=='SELECT'&&a.closest('#gBody')))renderGrid()},e=>{clearTimeout(t);show('Could not load the week: '+e.message)})}
+$('#gPrev').onclick=()=>{gWeek=addDays(gWeek,-7);subGrid()};$('#gNext').onclick=()=>{gWeek=addDays(gWeek,7);subGrid()};$('#gToday').onclick=()=>{gWeek=monday(today);subGrid()};
+$('#gQ').oninput=renderGrid;$('#gUpload').onclick=()=>view('import');
+$$('[data-back]').forEach(b=>b.onclick=()=>view('grid'));
+$('#gHead').onclick=e=>{const th=e.target.closest('th[data-d]');if(!th)return;$('#dDate').value=th.dataset.d;$('#dShift').value=SHIFT;subDay();view('daily')};
+$('#gBody').addEventListener('change',async e=>{const s=e.target.closest('select[data-k]');if(!s)return;const {k,d}=s.dataset;const v=((gDocs[d]||{}).r||{})[k]||{};const st=C2S[s.value]||'';s.className=s.value?'s-'+s.value:'';
+  try{await setDay(d,k,st||v.x||v.n?{s:st,x:!!v.x,n:v.n||''}:null);show('Saved '+EMP[k].name+' · '+fmtD(d),true)}catch(err){show('Could not save: '+err.message)}});
+$('#gBody').addEventListener('click',e=>{const b=e.target.closest('button.ni');if(!b)return;const {k,d}=b.dataset;const v=((gDocs[d]||{}).r||{})[k]||{};cellSel={k,d,s:v.s||''};
+  $('#cWho').textContent=EMP[k].name+' · '+DAYS[parseD(d).getDay()]+', '+fmtD(d)+(v.s?' · '+v.s:'');$('#cEx').checked=!!v.x;$('#cNote').value=v.n||'';$('#cSave').disabled=!canWrite;$('#cDlg').showModal()});
+$('#cForm').addEventListener('submit',async ev=>{if(!ev.submitter||ev.submitter.value!='save')return;ev.preventDefault();const {k,d}=cellSel;const cur=((gDocs[d]||{}).r||{})[k]||{};const x=$('#cEx').checked,n=$('#cNote').value.trim();const s=cur.s||'';
+  try{await setDay(d,k,s||x||n?{s,x,n}:null);$('#cDlg').close();show('Saved note for '+EMP[k].name,true)}catch(err){show('Could not save: '+err.message)}});
+$('#shiftAll').onclick=()=>{SHIFT=SHIFT==''?'1st':SHIFT=='1st'?'2nd':'';$('#shiftAll').textContent='Shift: '+(SHIFT||'All')+' ⟳';['#dShift','#rShift','#pShift','#eShift'].forEach(s=>$(s).value=SHIFT);renderGrid();renderDaily();renderRoster();if(REP)runReport();if(PR)runProd();if(ST)runStaff()};
+
+// ---------- DAILY
+$('#dDate').value=today;
+const renderDaily=()=>{
+  const date=$('#dDate').value, sh=$('#dShift').value, q=$('#dQ').value.trim().toLowerCase();
+  const r=dayDoc.r||{};
+  const list=active().filter(e=>(!sh||e.shift==sh)&&(!q||(e.name+' '+e.empId).toLowerCase().includes(q)));
+  const cnt={};list.forEach(e=>{const s=(r[e.k]&&r[e.k].s)||'Not marked';cnt[s]=(cnt[s]||0)+1});
+  $('#dStats').innerHTML=[['Listed',list.length],['Present',cnt.Present||0],['Absent',(cnt.Absent||0)+(cnt['No Call']||0)],['Late',cnt.Late||0],['Early dep.',cnt['Early Departure']||0],['Vacation/OFF',(cnt.Vacation||0)+(cnt.OFF||0)],['Not marked',cnt['Not marked']||0]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+  const dis=canWrite?'':' disabled';
+  $('#dRows').innerHTML=list.map(e=>{const v=r[e.k]||{};const sp=schedFor(e.k,date);return `<tr data-k="${esc(e.k)}"><td>${esc(e.name)}${sp?` <span class="note">starts ${esc(fmtMin(toMin(sp)))}</span>`:''}</td><td class="dim">${esc(e.empId)}</td><td>${esc(e.shift)}</td>
+  <td><select class="st"${dis}><option value="">—</option>${STAT.map(s=>`<option${v.s==s?' selected':''}>${s}</option>`).join('')}</select></td>
+  <td><input type="checkbox" class="ex"${v.x?' checked':''}${dis} style="width:20px;height:20px;min-height:auto"></td>
+  <td><input type="text" class="nt" value="${esc(v.n||'')}"${dis}></td></tr>`}).join('')||'<tr><td colspan="6" class="dim">No one matches.</td></tr>';
+};
+const saveRow=async tr=>{const k=tr.dataset.k,date=$('#dDate').value;const s=tr.querySelector('.st').value,x=tr.querySelector('.ex').checked,n=tr.querySelector('.nt').value.trim();
+  try{await setDay(date,k,s||x||n?{s,x,n}:null);show('Saved '+EMP[k].name,true)}catch(e){show('Could not save: '+(e.message||e.code))}};
+$('#dRows').addEventListener('change',e=>{const tr=e.target.closest('tr[data-k]');if(tr)saveRow(tr)});
+const subDay=()=>{if(!db)return;dayUnsub&&dayUnsub();dayDoc={};renderDaily();const t=setTimeout(()=>show('Still loading this day…'),10000);
+  dayUnsub=db.doc('att/'+$('#dDate').value).onSnapshot(s=>{clearTimeout(t);dayDoc=s.exists?s.data():{};const a=document.activeElement;if(!(a&&a.closest&&a.closest('#dRows')&&a.classList.contains('nt')))renderDaily()},e=>{clearTimeout(t);show('Could not load the day: '+e.message)})};
+$('#dDate').onchange=subDay;$('#dShift').onchange=renderDaily;$('#dQ').oninput=renderDaily;
+$('#dPrev').onclick=()=>{$('#dDate').value=addDays($('#dDate').value,-1);subDay()};
+$('#dNext').onclick=()=>{$('#dDate').value=addDays($('#dDate').value,1);subDay()};
+$('#dFill').onclick=async()=>{const date=$('#dDate').value,sh=$('#dShift').value,r=dayDoc.r||{};const blanks=active().filter(e=>(!sh||e.shift==sh)&&!(r[e.k]&&r[e.k].s));
+  if(!blanks.length)return show('Everyone listed is already marked.',true);
+  const add={};blanks.forEach(e=>add[e.k]={s:'Present',x:false,n:''});
+  try{const ref=db.doc('att/'+date);const sn=await ref.get();sn.exists?await ref.update({date,r:add}):await ref.set({date,r:add});show(blanks.length+' marked Present',true)}catch(e){show('Could not save: '+e.message)}};
+
+// ---------- IMPORT
+let PUNCH=null;
+const loadXLSX=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the Excel reader'));document.head.appendChild(s)});
+$('#iFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:false});const ws=wb.Sheets[wb.SheetNames[0]];
+  let rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});let hi=rows.findIndex(r=>r.filter(String).length>=3&&r.some(c=>/id|date|time/i.test(c)));if(hi<0)hi=0;
+  const head=rows[hi].map(String);PUNCH={head,rows:rows.slice(hi+1).filter(r=>r.some(String))};buildMap()}catch(err){show(err.message)}};
+const guess=(re)=>PUNCH.head.findIndex(h=>re.test(h));
+const AG={RAND:'Rand',KELLY:'Kelly',ULTI:'Ultimate',HIRE:'HIRE',CYPR:'Cypress'};
+function buildMap(){const h=PUNCH.head;const opt=(sel)=>'<option value="-1">(none)</option>'+h.map((x,i)=>`<option value="${i}"${i==sel?' selected':''}>${esc(x||'Column '+(i+1))}</option>`).join('');
+  let id=guess(/person\s*id|employee\s*id|emp.*no|^\W*id$|user\s*id|pin/i),dt=guess(/date\s*time|datetime|timestamp/i),d=guess(/punch\s*date|^\W*date$|att.*date|date/i),t=guess(/attendance\s*record|punch\s*time|^\W*time$|clock|record|time/i),nmc=guess(/name/i);
+  if(d==dt)d=-1;if(t==dt||t==d)t=-1;
+  $('#iMap').innerHTML=`<label>Person ID column<select id="mId">${opt(id)}</select></label><label>Name column<select id="mN">${opt(nmc)}</select></label><label>Date + time column<select id="mDT">${opt(dt>=0&&(d<0||t<0)?dt:-1)}</select></label><label>Date column<select id="mD">${opt(d)}</select></label><label>Time column<select id="mT">${opt(t)}</select></label><button class="btn pri" id="iBuild">Preview import</button><span class="note">${PUNCH.rows.length} punches read</span>`;
+  $('#iMap').classList.remove('hidden');$('#iBuild').onclick=()=>preview();PUNCH.pick=null;preview()}
+const parseDate=s=>{s=String(s).trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(m){let y=+m[3];if(y<100)y+=2000;return y+'-'+pad(m[1])+'-'+pad(m[2])}return null};
+const parseTime=s=>{const m=String(s).match(/(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp][Mm])?)\s*$/);return m?toMin(m[1]):null};
+const manual=o=>o&&o.s&&(o.x||['Vacation','OFF','Early Departure','No Call'].includes(o.s)||(o.n&&!/\(time clock\)/.test(o.n)));
+let PLAN=null;
+async function preview(){
+  const sh=$('#iShift').value;if(!sh){$('#iPrev').innerHTML='<div class="msg">Pick which shift this punch file is for (1st, 2nd or both) before importing.</div>';return}
+  const ci=+$('#mId').value,cn=+$('#mN').value,cdt=+$('#mDT').value,cd=+$('#mD').value,ct=+$('#mT').value;
+  if(ci<0||(cdt<0&&(cd<0||ct<0))){$('#iPrev').innerHTML='<div class="msg">Choose the person ID column and either a date+time column or separate date and time columns.</div>';return}
+  const P={},NAMES={};let bad=0;
+  for(const r of PUNCH.rows){const pid=String(r[ci]||'').trim().replace(/^0+/,'');let d,m;if(cdt>=0){d=parseDate(r[cdt]);m=parseTime(r[cdt])}else{d=parseDate(r[cd]);m=parseTime(r[ct])}
+    if(!pid||!d||m==null){bad++;continue}if(cn>=0&&r[cn])NAMES[pid]=String(r[cn]).trim();if(m<240){d=addDays(d,-1);m+=1440}(P[pid+'|'+d]=P[pid+'|'+d]||[]).push(m)}
+  const all=[...new Set(Object.keys(P).map(k=>k.split('|')[1]))].filter(d=>d<=today).sort();
+  if(!PUNCH.pick)PUNCH.pick=new Set(all.slice(-1));
+  const dates=all.filter(d=>PUNCH.pick.has(d));
+  const s1=toMin($('#iS1').value),s2=toMin($('#iS2').value),gr=+$('#iGr').value||0;const now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
+  const emps=active().filter(e=>e.empId&&(sh=='both'||e.shift==sh));
+  const cur={};for(const d of dates){try{const sn=await db.doc('att/'+d).get();cur[d]=sn.exists?(sn.data().r||{}):{}}catch(e){cur[d]={}}}
+  PLAN={dates,ch:[]};let skip=0,keep=[];
+  for(const d of dates){for(const e of emps){const pid=e.empId.replace(/^0+/,'');const ps=(P[pid+'|'+d]||[]).sort((a,b)=>a-b);
+    const sp=schedFor(e.k,d);const start=sp?toMin(sp):(e.shift=='2nd'?s2:s1);
+    if(d==today&&!ps.length&&nowMin<start+gr){skip++;continue}
+    let s,n;if(!ps.length){s='Absent';n='No punch (time clock)'}else{s=ps[0]>start+gr?'Late':'Present';n='First punch '+fmtMin(ps[0])+(ps.length>1?' · last '+fmtMin(ps[ps.length-1]):'')+' (time clock)'}
+    const o=cur[d][e.k];if(manual(o)){keep.push({d,k:e.k,s:o.s,n:o.n||'',clock:s});continue}
+    PLAN.ch.push({d,k:e.k,s,n})}}
+  const unk=[...new Set(Object.keys(P).filter(k=>PUNCH.pick.has(k.split('|')[1])).map(k=>k.split('|')[0]))].filter(pid=>!Object.values(EMP).some(e=>e.empId&&e.empId.replace(/^0+/,'')==pid));
+  PLAN.unk=unk.map(pid=>{const raw=NAMES[pid]||'';const w=raw.split(/\s+/);const ag=AG[(w[w.length-1]||'').toUpperCase()];return {pid,name:ag?w.slice(0,-1).join(' '):raw,agency:ag||''}});
+  const c={};PLAN.ch.forEach(x=>c[x.s]=(c[x.s]||0)+1);
+  $('#iPrev').innerHTML=`<div class="bar"><span class="note">Dates to import:</span>${all.map(d=>`<label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px"><input type="checkbox" class="pk" value="${d}"${PUNCH.pick.has(d)?' checked':''} style="width:18px;height:18px;min-height:auto"> ${esc(DAYS[parseD(d).getDay()].slice(0,3)+' '+d.slice(5).replace('-','/'))}</label>`).join('')}</div>
+  <div class="stats"><div><b>${emps.length}</b><span>People (${sh=='both'?'both shifts':sh+' shift'})</span></div><div><b>${c.Present||0}</b><span>Present</span></div><div><b>${c.Late||0}</b><span>Late</span></div><div><b>${c.Absent||0}</b><span>Absent</span></div><div><b>${keep.length}</b><span>Kept as entered</span></div></div>
+  <p class="note">${bad?`${bad} rows had no readable ID/date/time · `:''}${skip?`${skip} people skipped because their shift hasn't started yet today · `:''}Late = first punch more than ${gr} min after start.</p>
+  ${PLAN.unk.length?`<div class="msg">Not on the roster: ${PLAN.unk.map(u=>esc(u.name||'?')+' ('+esc(u.pid)+')').join(', ')} <button class="btn" id="iAddU" style="margin-left:8px"${canWrite?'':' disabled'}>Add them…</button></div>`:''}
+  <button class="btn pri" id="iGo"${canWrite&&PLAN.ch.length?'':' disabled'}>Import ${PLAN.ch.length} records</button>
+  <div class="scroll" style="margin-top:12px;max-height:440px"><table><thead><tr><th>Date</th><th>Employee</th><th>Result</th><th>Punch / note</th></tr></thead><tbody>${PLAN.ch.map(x=>`<tr><td>${esc(x.d)}</td><td>${esc(EMP[x.k].name)}</td><td><span class="${cls(x.s)}">${esc(x.s)}</span></td><td class="dim">${esc(x.n)}</td></tr>`).join('')}${keep.map(x=>`<tr><td>${esc(x.d)}</td><td>${esc(EMP[x.k].name)}</td><td><span class="${cls(x.s)}">${esc(x.s)}</span> <span class="note">kept</span></td><td class="dim">${esc(x.n)} · clock says ${esc(x.clock)}</td></tr>`).join('')}</tbody></table></div>`;
+  $$('#iPrev .pk').forEach(b=>b.onchange=()=>{b.checked?PUNCH.pick.add(b.value):PUNCH.pick.delete(b.value);preview()});
+  const au=$('#iAddU');if(au)au.onclick=()=>askNew(sh);
+  PUNCH.asked=PUNCH.asked||new Set();if(canWrite&&PLAN.unk.some(u=>!PUNCH.asked.has(u.pid))){PLAN.unk.forEach(u=>PUNCH.asked.add(u.pid));askNew(sh)}
+  $('#iGo').onclick=doImport}
+function askNew(sh){const ags=[...new Set(Object.values(EMP).map(e=>e.agency).filter(Boolean).concat(Object.values(AG)))].sort();const def=sh=='both'?'1st':sh;
+  $('#uRows').innerHTML=PLAN.unk.map((u,i)=>`<tr data-i="${i}"><td><input type="checkbox" class="uc" checked style="width:18px;height:18px;min-height:auto"></td><td>${esc(u.pid)}</td><td><input type="text" class="un" value="${esc(u.name)}" required></td><td><select class="ua"><option value="">—</option>${ags.map(a=>`<option${a==u.agency?' selected':''}>${esc(a)}</option>`).join('')}</select></td><td><select class="us"><option${def=='1st'?' selected':''}>1st</option><option${def=='2nd'?' selected':''}>2nd</option></select></td></tr>`).join('');
+  $('#uSave').disabled=!canWrite;$('#uDlg').showModal()}
+$('#uForm').addEventListener('submit',async ev=>{if(!ev.submitter||ev.submitter.value!='save')return;ev.preventDefault();const btn=$('#uSave');btn.disabled=true;let n=0;
+  try{for(const tr of $$('#uRows tr')){if(!tr.querySelector('.uc').checked)continue;const u=PLAN.unk[+tr.dataset.i];const name=tr.querySelector('.un').value.trim()||('ID '+u.pid);
+      const k='n'+Date.now().toString(36)+u.pid;await db.doc('emp/'+k).set({k,name,empId:u.pid,agency:tr.querySelector('.ua').value,shift:tr.querySelector('.us').value,active:true});n++}
+    $('#uDlg').close();show(n?`Added ${n} to the roster. They're included in this upload now.`:'No one added.',true);setTimeout(preview,700)}catch(e){show('Could not add: '+e.message)}finally{btn.disabled=false}});
+$('#iShift').onchange=()=>PUNCH&&preview();['#iS1','#iS2','#iGr'].forEach(s=>$(s).onchange=()=>PUNCH&&preview());
+async function doImport(){const btn=$('#iGo');btn.disabled=true;let done=0,kept=0;
+  try{for(const d of PLAN.dates){const ref=db.doc('att/'+d);const sn=await ref.get();const cur=sn.exists?(sn.data().r||{}):{};const add={};
+    for(const x of PLAN.ch.filter(c=>c.d==d)){if(manual(cur[x.k])){kept++;continue}add[x.k]={s:x.s,x:false,n:x.n};done++}
+    if(Object.keys(add).length){sn.exists?await ref.update({date:d,r:add}):await ref.set({date:d,r:add})}
+    btn.textContent='Importing… '+done}
+  show(`Imported ${done} records${kept?`, kept ${kept} entered by hand`:''}.`,true);btn.textContent='Imported';subDay()}catch(e){show('Import stopped: '+e.message);btn.disabled=false}}
+
+// ---------- REPORT
+const first=new Date();first.setDate(1);$('#rFrom').value=ymd(first);$('#rTo').value=today;
+let REP=null;
+async function runReport(){if(!db)return;const from=$('#rFrom').value,to=$('#rTo').value,sh=$('#rShift').value;if(!from||!to||from>to)return show('Pick a valid date range.');
+  $('#rSum').textContent='Loading…';
+  try{const q=await db.collection('att').where('date','>=',from).where('date','<=',to).get();
+    const docs=q.docs.map(d=>d.data());const end=to<today?to:today;
+    const pd=await prodRange(from,to);const PB={};pd.forEach(d=>Object.entries(d.r||{}).forEach(([k,v])=>{if(v)(PB[k]=PB[k]||[]).push({d:d.date,v})}));
+    const emps=active().filter(e=>!sh||e.shift==sh);
+    const rows=emps.map(e=>{const recs=docs.map(d=>({d:d.date,v:(d.r||{})[e.k]})).filter(x=>x.v&&x.v.s).sort((a,b)=>a.d<b.d?-1:1);
+      const st=recs.length?recs[0].d:from;let wd=0;for(let d=st<from?from:st;d<=end;d=addDays(d,1)){const g=parseD(d).getDay();if(g>0&&g<6)wd++}
+      const c={A:0,N:0,U:0,L:0,E:0,V:0};recs.forEach(({d,v})=>{const g=parseD(d).getDay();if(v.s=='Absent'){c.A++;if(!v.x)c.U++}if(v.s=='No Call'){c.N++;if(!v.x)c.U++}if(v.s=='Late')c.L++;if(v.s=='Early Departure')c.E++;if((v.s=='Vacation'||v.s=='OFF')&&g>0&&g<6&&d<=end)c.V++});
+      const sched=Math.max(0,wd-c.V);const pct=sched?1-(c.A+c.N)/sched:null;const pr=sumP(PB[e.k]||[],'');return {e,recs,sched,...c,pct,books:pr.b,bph:pr.m?pr.bph:null}});
+    REP={from,to,sh,rows};
+    const T=rows.reduce((t,r)=>{['sched','A','N','U','L','E','V'].forEach(k=>t[k]=(t[k]||0)+r[k]);return t},{});
+    let wd=0;for(let d=from;d<=end;d=addDays(d,1)){const g=parseD(d).getDay();if(g>0&&g<6)wd++}
+    $('#rSum').textContent=`${from} to ${to} · ${wd} workdays · ${rows.length} active employees${sh?' · '+sh+' shift':''}`;
+    $('#rStats').innerHTML=[['Scheduled days',T.sched],['Absences',T.A+T.N],['Unexcused',T.U],['Late',T.L],['Early dep.',T.E],['Vacation/OFF',T.V],['Attendance',T.sched?(100*(1-(T.A+T.N)/T.sched)).toFixed(1)+'%':'—']].map(([a,b])=>`<div><b>${b??0}</b><span>${a}</span></div>`).join('');
+    $('#rRows').innerHTML=rows.map((r,i)=>`<tr class="click" data-i="${i}"><td>${esc(r.e.name)}</td><td>${esc(r.e.shift)}</td><td class="n">${r.sched}</td><td class="n">${r.A}</td><td class="n">${r.N}</td><td class="n">${r.U}</td><td class="n">${r.L}</td><td class="n">${r.E}</td><td class="n">${r.V}</td><td class="n"><b>${r.pct==null?'—':(100*r.pct).toFixed(r.pct==1?0:1)+'%'}</b></td><td class="n">${r.books?fmt(r.books):''}</td><td class="n">${r.bph==null?'':r.bph.toFixed(1)}</td></tr>`).join('')||'<tr><td colspan="12" class="dim">No active employees.</td></tr>';
+  }catch(e){$('#rSum').textContent='';show('Report failed: '+e.message)}}
+$('#rRun').onclick=runReport;
+$('#rRows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=REP.rows[+tr.dataset.i];const odd=r.recs.filter(x=>x.v.s!='Present');
+  $('#pTitle').textContent=r.e.name+' · '+REP.from+' to '+REP.to;
+  $('#pBody').innerHTML=odd.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Status</th><th>Excused</th><th>Note</th></tr></thead><tbody>${odd.map(x=>`<tr><td>${esc(x.d)}</td><td><span class="${cls(x.v.s)}">${esc(x.v.s)}</span></td><td>${x.v.x?'Yes':''}</td><td class="dim">${esc(x.v.n||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p>Present every recorded day.</p>';$('#pDlg').showModal()};
+const pctTxt=p=>p==null?'':(100*p).toFixed(1)+'%';
+async function save(filename,data){if(!downloads)return show('File saving is not available in this view.');try{await downloads.save({filename,data});show('Saved '+filename,true)}catch(e){if(e.code!='declined')show('Could not save: '+e.message)}}
+$('#rXls').onclick=async()=>{if(!REP)return show('Run the report first.');await loadXLSX();
+  const aoa=[['Employee','Shift','Scheduled days','Absent','No call','Unexcused','Late','Early dep.','Vacation/OFF','Attendance %','Books','Books/hr']].concat(REP.rows.map(r=>[r.e.name,r.e.shift,r.sched,r.A,r.N,r.U,r.L,r.E,r.V,r.pct==null?'':+(100*r.pct).toFixed(1),r.books||'',r.bph==null?'':+r.bph.toFixed(1)]));
+  const det=[['Date','Employee','Shift','Status','Excused','Note']];REP.rows.forEach(r=>r.recs.forEach(x=>det.push([x.d,r.e.name,r.e.shift,x.v.s,x.v.x?'Yes':'',x.v.n||''])));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Summary');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily detail');
+  save(`Attendance ${REP.from} to ${REP.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+$('#rPrint').onclick=()=>{if(!REP)return show('Run the report first.');const h=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Attendance report</title><style>body{font:12px Arial,sans-serif;margin:24px}h1{font-size:18px;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left}td.n,th.n{text-align:right}th{background:#eee}</style></head><body onload="print()"><h1>ARC Austin attendance report</h1><div>${esc($('#rSum').textContent)}</div><table><tr><th>Employee</th><th>Shift</th><th class=n>Scheduled</th><th class=n>Absent</th><th class=n>No call</th><th class=n>Unexcused</th><th class=n>Late</th><th class=n>Early dep.</th><th class=n>Vac/OFF</th><th class=n>Attendance</th></tr>${REP.rows.map(r=>`<tr><td>${esc(r.e.name)}</td><td>${esc(r.e.shift)}</td><td class=n>${r.sched}</td><td class=n>${r.A}</td><td class=n>${r.N}</td><td class=n>${r.U}</td><td class=n>${r.L}</td><td class=n>${r.E}</td><td class=n>${r.V}</td><td class=n>${pctTxt(r.pct)}</td></tr>`).join('')}</table></body></html>`;save(`Attendance report ${REP.from} to ${REP.to}.html`,h)};
+
+// ---------- PRODUCTIVITY
+const wk=new Date();wk.setDate(wk.getDate()-((wk.getDay()+6)%7));$('#pFrom').value=ymd(wk);$('#pTo').value=today;
+const nm=k=>EMP[k]?EMP[k].name:'Removed employee';
+const fmt=n=>Math.round(n).toLocaleString();
+const money=n=>'$'+(Math.round(n)||0).toLocaleString();
+let PR=null;
+const prodRange=async(from,to)=>(await db.collection('prod').where('date','>=',from).where('date','<=',to).get()).docs.map(d=>d.data());
+const sumP=(recs,proj)=>{const t={days:0,b:0,pb:0,hb:0,pg:0,m:0,f:0,v:0};recs.forEach(({v})=>{const pb=v.pb||0,hb=v.hb||0;if(proj=='pb'&&!pb)return;if(proj=='hb'&&!hb)return;t.days++;t.pb+=pb;t.hb+=hb;t.b+=proj=='pb'?pb:proj=='hb'?hb:pb+hb;t.pg+=v.pg||0;t.m+=v.m||0;t.f+=v.f||0;t.v+=v.v||0});t.bph=t.m?t.b/(t.m/60):0;t.fp=t.b?t.f/t.b:0;return t};
+async function runProd(){if(!db)return;const from=$('#pFrom').value,to=$('#pTo').value,sh=$('#pShift').value,proj=$('#pProj').value,so=$('#pSort').value;if(!from||!to||from>to)return show('Pick a valid date range.');
+  $('#pSum').textContent='Loading…';
+  try{const docs=await prodRange(from,to);const by={};docs.forEach(d=>Object.entries(d.r||{}).forEach(([k,v])=>{if(v)(by[k]=by[k]||[]).push({d:d.date,v})}));
+    let rows=Object.entries(by).map(([k,recs])=>({k,e:EMP[k],recs:recs.sort((a,b)=>a.d<b.d?-1:1),...sumP(recs,proj)})).filter(r=>r.days&&(!sh||(r.e&&r.e.shift==sh)));
+    const S={n:(a,b)=>nm(a.k).localeCompare(nm(b.k)),fp:(a,b)=>b.fp-a.fp};rows.sort(S[so]||((a,b)=>b[so]-a[so]));
+    PR={from,to,rows,proj};const T=rows.reduce((t,r)=>{['b','pb','hb','pg','m','f','v'].forEach(x=>t[x]=(t[x]||0)+r[x]);return t},{});
+    $('#pSum').textContent=`${from} to ${to} · ${docs.length} production days · ${rows.length} people${sh?' · '+sh+' shift':''}`+(docs.length?'':' · no production numbers saved for these dates yet');
+    $('#pStats').innerHTML=[['Books',fmt(T.b||0)],['Press',fmt(T.pb||0)],['Hubble',fmt(T.hb||0)],['Pages',fmt(T.pg||0)],['Books/hr',T.m?(T.b/(T.m/60)).toFixed(1):'—'],['QC fail %',T.b?(100*T.f/T.b).toFixed(1)+'%':'—'],['Book value',money(T.v||0)]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+    $('#pRows').innerHTML=rows.map((r,i)=>`<tr class="click" data-i="${i}"><td>${esc(nm(r.k))}</td><td>${esc(r.e?r.e.shift:'')}</td><td class="n">${r.days}</td><td class="n"><b>${fmt(r.b)}</b></td><td class="n">${fmt(r.pb)}</td><td class="n">${fmt(r.hb)}</td><td class="n">${fmt(r.pg)}</td><td class="n">${(r.m/60).toFixed(1)}</td><td class="n">${r.bph.toFixed(1)}</td><td class="n">${r.f}</td><td class="n">${(100*r.fp).toFixed(1)}%</td><td class="n">${money(r.v)}</td></tr>`).join('')||'<tr><td colspan="12" class="dim">No production numbers in this range.</td></tr>'}
+  catch(e){$('#pSum').textContent='';show('Could not load production: '+e.message)}}
+$('#pRun').onclick=runProd;['#pShift','#pProj','#pSort'].forEach(s=>$(s).onchange=runProd);
+$('#pRows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=PR.rows[+tr.dataset.i];const t12=s=>s?fmtMin(toMin(s)):'';
+  $('#pTitle').textContent=nm(r.k)+' · '+PR.from+' to '+PR.to;
+  $('#pBody').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Station</th><th class="n">Press</th><th class="n">Hubble</th><th class="n">Pages</th><th>First–last scan</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th></tr></thead><tbody>${r.recs.map(({d,v})=>{const b=(v.pb||0)+(v.hb||0);return `<tr><td>${esc(d)}</td><td>${esc(v.st||'')}</td><td class="n">${v.pb||0}</td><td class="n">${v.hb||0}</td><td class="n">${fmt(v.pg||0)}</td><td style="white-space:nowrap">${esc(t12(v.fs))}${v.ls?' – '+esc(t12(v.ls)):''}</td><td class="n">${((v.m||0)/60).toFixed(1)}</td><td class="n">${v.m?(b/(v.m/60)).toFixed(1):''}</td><td class="n">${v.f||0}</td></tr>`}).join('')}</tbody></table></div>`;$('#pDlg').showModal()};
+$('#pXls').onclick=async()=>{if(!PR)return show('Show a range first.');await loadXLSX();
+  const aoa=[['Employee','Shift','Days','Books','Press','Hubble','Pages','Hours','Books/hr','QC fails','Fail %','Book value']].concat(PR.rows.map(r=>[nm(r.k),r.e?r.e.shift:'',r.days,r.b,r.pb,r.hb,r.pg,+(r.m/60).toFixed(2),+r.bph.toFixed(1),r.f,+(100*r.fp).toFixed(1),+r.v.toFixed(2)]));
+  const det=[['Date','Employee','Shift','Station','Press','Hubble','Pages','Hours','QC fails','Book value','First scan','Last scan']];PR.rows.forEach(r=>r.recs.forEach(({d,v})=>det.push([d,nm(r.k),r.e?r.e.shift:'',v.st||'',v.pb||0,v.hb||0,v.pg||0,+((v.m||0)/60).toFixed(2),v.f||0,v.v||0,v.fs||'',v.ls||''])));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Summary');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily detail');
+  save(`Productivity ${PR.from} to ${PR.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+
+// ---------- STAFFING
+let ST=null;
+function perRange(){const p=$('#sPer').value;if(p=='today')return [today,today];if(p=='yday'){const y=addDays(today,-1);return [y,y]}if(p=='week'){const m=monday(today);return [m,today]}return [today.slice(0,8)+'01',today]}
+async function runStaff(){if(!db)return;const [from,to]=perRange();const one=from==to;
+  try{const docs=(await db.collection('att').where('date','>=',from).where('date','<=',to).get()).docs.map(d=>d.data());
+    const emps=active().filter(e=>!SHIFT||e.shift==SHIFT);
+    const blank=()=>({act:0,s1:0,s2:0,P:0,A:0,NC:0,L:0,ED:0,VO:0,none:0,ppl:new Set()});
+    const tot=blank(),byS={'1st':blank(),'2nd':blank()},byA={};
+    for(const e of emps){const ag=e.agency||'No agency';const g=byA[ag]||(byA[ag]=blank());const sh=byS[e.shift=='2nd'?'2nd':'1st'];
+      for(const o of [tot,g,sh]){o.act++;if(e.shift=='2nd')o.s2++;else o.s1++}
+      let any=false;for(const d of docs){const v=(d.r||{})[e.k];if(!v||!v.s)continue;any=true;
+        for(const o of [tot,g,sh]){if(v.s=='Present'||v.s=='Late'||v.s=='Early Departure'){o.P++;o.ppl.add(e.k)}if(v.s=='Absent')o.A++;if(v.s=='No Call')o.NC++;if(v.s=='Late')o.L++;if(v.s=='Early Departure')o.ED++;if(v.s=='Vacation'||v.s=='OFF')o.VO++}}
+      if(!any)for(const o of [tot,g,sh])o.none++}
+    const rate=o=>{const den=o.P+o.A+o.NC;return den?o.P/den:null};const pct=r=>r==null?'—':(100*r).toFixed(r==1?0:1)+'%';
+    ST={from,to,byA,tot};
+    $('#sRate').textContent=pct(rate(tot));
+    $('#sRateN').textContent=one?`${tot.ppl.size} of ${tot.act} active present ${$('#sPer').value=='today'?'today':'yesterday'}`+(tot.none?` · ${tot.none} not marked yet`:''):`${tot.P} present days, ${tot.A+tot.NC} absences · ${from} to ${to}`;
+    $('#sPresH').textContent=one?'Present':'Present days';
+    $('#sShift').innerHTML=['1st','2nd'].filter(s=>!SHIFT||SHIFT==s).map(s=>{const o=byS[s];const n=one?o.ppl.size:o.P,den=one?o.act:o.P+o.A+o.NC;return `<div class="brow"><span>${s} shift</span><span class="tr"><i style="width:${den?100*n/den:0}%"></i></span><span>${n} / ${den}</span></div>`}).join('');
+    $('#sCounts').innerHTML=[['Absent',tot.A,'#e0475b'],['No call',tot.NC,'#c8103a'],['Late',tot.L,'#e89a1c'],['Early departure',tot.ED,'#e89a1c'],['Vacation / OFF',tot.VO,'#2F6BE8'],['Not marked',tot.none,'#8494a9']].map(([a,b,c])=>`<div><b style="color:${c}">${b}</b>${a}</div>`).join('');
+    const ags=Object.entries(byA).sort((a,b)=>b[1].act-a[1].act);
+    $('#sAgBars').innerHTML=ags.map(([a,o])=>{const n=one?o.ppl.size:o.P,den=one?o.act:o.P+o.A+o.NC;return `<div class="brow"><span>${esc(a)}</span><span class="tr"><i style="width:${den?100*n/den:0}%"></i></span><span>${n} / ${den}</span></div>`}).join('');
+    const row=(a,o,b)=>`<tr${b?' style="font-weight:700"':''}><td>${esc(a)}</td><td class="n">${o.act}</td><td class="n">${o.s1}</td><td class="n">${o.s2}</td><td class="n">${one?o.ppl.size:o.P}</td><td class="n"><b>${pct(rate(o))}</b></td><td class="n">${o.A}</td><td class="n">${o.NC}</td><td class="n">${o.L}</td><td class="n">${o.ED}</td><td class="n">${o.VO}</td><td class="n">${o.none}</td></tr>`;
+    $('#sAg').innerHTML=ags.map(([a,o])=>row(a,o)).join('')+row('All agencies',tot,1)}
+  catch(e){show('Could not load staffing: '+e.message)}}
+$('#sPer').onchange=runStaff;
+$('#sXls').onclick=async()=>{if(!ST)return;await loadXLSX();const r=o=>{const d=o.P+o.A+o.NC;return d?+(100*o.P/d).toFixed(1):''};
+  const aoa=[['Agency','Active','1st shift','2nd shift','Present','Attendance %','Absent','No call','Late','Early dep.','Vacation/OFF','Not marked']].concat(Object.entries(ST.byA).sort((a,b)=>b[1].act-a[1].act).concat([['All agencies',ST.tot]]).map(([a,o])=>[a,o.act,o.s1,o.s2,ST.from==ST.to?o.ppl.size:o.P,r(o),o.A,o.NC,o.L,o.ED,o.VO,o.none]));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'By agency');save(`Staffing by agency ${ST.from}${ST.from==ST.to?'':' to '+ST.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+
+// ---------- ROSTER
+const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
+  const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
+  if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}
+  const list=all.filter(e=>(a===''||String(+!!e.active)==a)&&(!sh||e.shift==sh)&&(!ag||e.agency==ag)&&(!q||[e.name,e.empId,e.username,e.email].join(' ').toLowerCase().includes(q))).sort((x,y)=>x.name.localeCompare(y.name));
+  const act=all.filter(e=>e.active);$('#eStats').innerHTML=[['Active',act.length],['1st shift',act.filter(e=>e.shift=='1st').length],['2nd shift',act.filter(e=>e.shift=='2nd').length],['Inactive',all.length-act.length],['Not set up',act.filter(e=>!e.setup).length]].map(([x,y])=>`<div><b>${y}</b><span>${x}</span></div>`).join('');
+  $('#eRows').innerHTML=list.map(e=>`<tr class="click" data-k="${esc(e.k)}"><td><b>${esc(e.name)}</b></td><td>${esc(e.empId)}</td><td>${esc(e.agency)}</td><td>${esc(e.shift)}</td><td class="dim">${esc(e.username)}</td><td class="dim" style="white-space:nowrap">${esc(e.phone)}</td><td><span class="${e.active?'pill s-Present':'pill s-off'}">${e.active?'Active':'Inactive'}</span></td><td class="dim">${[e.onboarded&&'Onboarded',e.whitelisted&&'Whitelisted',e.setup&&'Setup'].filter(Boolean).join(' · ')}</td></tr>`).join('')||'<tr><td colspan="8" class="dim">No one matches.</td></tr>'};
+['#eQ','#eAct','#eShift','#eAg'].forEach(s=>$(s).addEventListener(s=='#eQ'?'input':'change',renderRoster));
+let editK=null;
+const openEmp=k=>{editK=k;const e=k?EMP[k]:{active:true,shift:'1st'};const f=$('#eForm');$('#eTitle').textContent=k?e.name:'Add employee';
+  ['name','empId','agency','shift','dept','username','phone','email','birthday'].forEach(n=>f[n].value=e[n]||(n=='shift'?'1st':''));['active','onboarded','whitelisted','setup'].forEach(n=>f[n].checked=!!e[n]);
+  $('#eSch').innerHTML=DAYS.slice(1).concat('Sunday').map(d=>{const s=k&&Object.values(SCH).find(x=>x.emp==k&&x.day==d);return `<label>${d.slice(0,3)}<input type="time" data-d="${d}" value="${esc(s?s.start.padStart(5,'0'):'')}"></label>`}).join('');
+  $('#eSave').disabled=!canWrite;$('#eDlg').showModal()};
+$('#eRows').onclick=e=>{const tr=e.target.closest('tr[data-k]');if(tr)openEmp(tr.dataset.k)};
+$('#eAdd').onclick=()=>openEmp(null);
+$('#eForm').addEventListener('submit',async ev=>{if(ev.submitter&&ev.submitter.value!='save')return;ev.preventDefault();const f=ev.target;
+  const k=editK||('n'+Date.now().toString(36));const o={...(editK?EMP[editK]:{}),k};
+  ['name','empId','agency','shift','dept','username','phone','email','birthday'].forEach(n=>o[n]=f[n].value.trim());['active','onboarded','whitelisted','setup'].forEach(n=>o[n]=f[n].checked);
+  if(!o.name)return;
+  try{await db.doc('emp/'+k).set(o);
+    for(const inp of $$('#eSch input')){const d=inp.dataset.d,v=inp.value;const ex=Object.values(SCH).find(x=>x.emp==k&&x.day==d);
+      if(ex&&!v)await db.doc('sched/'+ex.k).delete();else if(v&&(!ex||ex.start!=v)){const sk=ex?ex.k:'s'+k+d.slice(0,3);await db.doc('sched/'+sk).set({k:sk,emp:k,day:d,start:v,end:ex?ex.end||'':'',note:ex?ex.note||'':''})}}
+    $('#eDlg').close();show('Saved '+o.name,true)}catch(e){show('Could not save: '+e.message)}});
+$('#eXls').onclick=async()=>{await loadXLSX();const cols=['name','empId','agency','shift','active','dept','username','phone','email','birthday','onboarded','whitelisted','setup'];
+  const aoa=[['Name','NGTeco ID','Agency','Shift','Active','Department','Username','Phone','Email','Birthday','Onboarded','Whitelisted','Setup complete']].concat(Object.values(EMP).sort((a,b)=>a.name.localeCompare(b.name)).map(e=>cols.map(c=>typeof e[c]=='boolean'?(e[c]?'Yes':'No'):(e[c]||''))));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Roster');save('Employee roster '+today+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+
+// ---------- SEED (one time)
+$('#seedBtn').onclick=async()=>{const b=$('#seedBtn');b.disabled=true;try{const d=await fetch('seed.json').then(r=>{if(!r.ok)throw new Error('Seed file not found');return r.json()});
+  let n=0;const tot=d.emp.length+d.sch.length+Object.keys(d.days).length+Object.keys(d.prod||{}).length;const tick=()=>$('#seedProg').textContent=`${++n} of ${tot}`;const wait=()=>new Promise(r=>setTimeout(r,120));
+  for(const e of d.emp){const o={...e};Object.keys(o).forEach(x=>{if(o[x]===''||o[x]==null)delete o[x]});await db.doc('emp/'+e.k).set(o);tick();await wait()}
+  for(const s of d.sch){await db.doc('sched/'+s.k).set(s);tick();await wait()}
+  const C={P:'Present',A:'Absent',L:'Late',E:'Early Departure',V:'Vacation',O:'OFF',N:'No Call'};
+  for(const [date,m] of Object.entries(d.days)){const r={};for(const [k,v] of Object.entries(m)){const i=v.indexOf('|');const code=i<0?v:v.slice(0,i);r[k]={s:C[code[0]],x:code.includes('x'),n:i<0?'':v.slice(i+1)}}await db.doc('att/'+date).set({date,r});tick();await wait()}
+  for(const [date,m] of Object.entries(d.prod||{})){const r={};for(const [k,a] of Object.entries(m)){const [pb,hb,pg,f,v,mn,fs,ls,st]=a;r[k]={pb,hb,pg,f,v,m:mn,fs:fs||'',ls:ls||'',st:st||''}}await db.doc('prod/'+date).set({date,r});tick();await wait()}
+  $('#seedBox').classList.add('hidden');show('SharePoint data loaded.',true);subDay()}catch(e){show('Load stopped: '+e.message);b.disabled=false}};
+
+// ---------- boot
+(async()=>{
+  const t=setTimeout(()=>show('Waiting for the app data… if this stays, reload the page.'),10000);
+  [db,user,downloads]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('downloads')]);
+  if(!downloads)$$('.dl').forEach(b=>b.classList.add('hidden'));
+  if(!db){clearTimeout(t);return show('Sign in to Claude to use the attendance app.')}
+  isOwner=!!(await user?.isOwner());const cw=await user?.can('data.write');canWrite=cw===null||cw===undefined?true:!!cw;
+  if(!canWrite)$('#who').textContent='View only · ask the owner for Contributor access to make changes';
+  db.collection('emp').onSnapshot(s=>{clearTimeout(t);EMP={};s.docs.forEach(d=>EMP[d.id]=d.data());
+    if(!s.docs.length&&!s.metadata.fromCache&&isOwner)$('#seedBox').classList.remove('hidden');
+    renderRoster();renderDaily();renderGrid()},e=>show('Roster unavailable: '+e.message));
+  db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
+  subDay();subGrid();
+  const v=location.hash.slice(1);view(['grid','daily','import','report','prod','roster','staff'].includes(v)?v:'grid');
+})();
+}
+</script>
+</body>
+</html>
