@@ -881,6 +881,7 @@ $('#seedBtn').onclick=async()=>{const b=$('#seedBtn');b.disabled=true;try{const 
   $('#seedBox').classList.add('hidden');show('SharePoint data loaded.',true);subDay()}catch(e){show('Load stopped: '+e.message);b.disabled=false}};
 
 // ---------- ACCOUNTS (name + PIN), change stamps and change log
+const ACCOUNTS_ON=false; // sign-in is built but switched off; set to true to require name + PIN
 const IDLE_MIN=30, SESS='arcwf.session';
 let USERS={},ME=null,usrReady=null;
 const ROLE={admin:'Admin',editor:'Editor',viewer:'View only'};
@@ -916,7 +917,7 @@ function showLock(msg){const L=$('#lock');const list=Object.values(USERS).filter
 function signIn(u){ME=u;lsSet(SESS,{k:u.k,last:Date.now()});lsSet('arcwf.lastUser',u.k);$('#lock').classList.add('hidden');$('#lock').innerHTML='';applyMe();show('Signed in as '+u.name,true)}
 let lastPing=0;['pointerdown','keydown','scroll'].forEach(t=>addEventListener(t,()=>{if(!ME||Date.now()-lastPing<20000)return;lastPing=Date.now();lsSet(SESS,{k:ME.k,last:lastPing})},{passive:true,capture:true}));
 setInterval(()=>{if(!ME)return;const s=lsGet(SESS);if(!s||s.k!==ME.k||Date.now()-s.last>IDLE_MIN*60000)lock('Signed out after '+IDLE_MIN+' minutes without activity.')},30000);
-function startAccounts(){return new Promise(res=>{let first=true;
+function startAccounts(){if(!ACCOUNTS_ON){canWrite=true;window.ARC_ACTOR='';return Promise.resolve()}return new Promise(res=>{let first=true;
   db.collection('usr').onSnapshot(s=>{USERS={};s.docs.forEach(d=>USERS[d.id]=d.data());
     if(ME){const u=USERS[ME.k];if(!u||u.active===false)lock('Your account was turned off.');else if(u.role!==ME.role||u.pin!==ME.pin){ME=u;applyMe()}}
     if($('#uDlgU')&&$('#uDlgU').open)renderUsers();
