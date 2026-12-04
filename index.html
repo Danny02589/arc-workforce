@@ -53,7 +53,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -118,6 +118,12 @@ nav button:hover{background:#1b2a40;color:#fff}
 nav button[aria-selected=true]{background:#22344f;color:#fff}
 nav button[aria-selected=true]::before{content:"● ";color:#4ad3a0}
 .side .sp{flex:1}
+.navh{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6f8099;padding:18px 12px 6px}
+nav.soon button{font-weight:500;color:#8a98ab;padding:7px 12px;font-size:13px}
+nav.soon button::before{content:"· "}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:7px 14px;font-weight:600;font-size:13px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
 .shiftbtn{background:#2F6BE8;color:#fff;border:0;border-radius:8px;padding:9px;font-weight:700;cursor:pointer;width:100%}
 .side small{display:block;color:#8494a9;margin-top:8px;padding:0 4px}
 main{padding:20px clamp(12px,2.4vw,28px) 40px}
@@ -176,11 +182,16 @@ dialog h2{margin:0 0 4px;font-size:20px}
 <aside class="side">
   <div class="brand">◆ ARC<span>WORKFORCE</span></div>
   <nav role="tablist">
-    <button role="tab" data-v="grid" aria-selected="true">Attendance</button>
-    <button role="tab" data-v="roster">Employees</button>
-    <button role="tab" data-v="staff">Staffing</button>
-    <button role="tab" data-v="prod">Productivity</button>
+    <button role="tab" data-v="today" aria-selected="true">Overview</button>
+    <button role="tab" data-v="roster">People</button>
     <button role="tab" data-v="report">Reports</button>
+  </nav>
+  <div class="navh">Coming soon</div>
+  <nav class="soon" role="tablist">
+    <button role="tab" data-v="soon" data-t="Training">Training</button>
+    <button role="tab" data-v="soon" data-t="Quality">Quality</button>
+    <button role="tab" data-v="soon" data-t="Box search">Box search</button>
+    <button role="tab" data-v="soon" data-t="Safety">Safety</button>
   </nav>
   <div class="sp"></div>
   <button class="shiftbtn" id="shiftAll">Shift: All ⟳</button>
@@ -193,7 +204,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button class="btn pri" id="seedBtn">Load SharePoint data</button> <span id="seedProg" class="note"></span>
   </div>
 
-  <section id="v-grid" class="panel">
+  <section id="v-grid" class="panel hidden">
 <style>
 .wk{display:flex;align-items:center;gap:8px}.wk b{min-width:150px;text-align:center;font-weight:600}
 .wk .btn{min-width:38px;padding:7px 10px}
@@ -223,8 +234,8 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
 .sw input:checked{background:var(--teal)}.sw input:checked::after{left:23px}
 </style>
     <div class="hd">
-      <h1>Attendance<small>Daily status by employee · changes save automatically</small></h1>
-      <button class="btn pri" id="gUpload">Upload punches</button>
+      <h1>Week view<small>Attendance by week · changes save automatically</small></h1>
+      <button class="btn" data-back>‹ Overview</button>
       <div class="wk"><button class="btn" id="gPrev" aria-label="Previous week">‹</button><b id="gRange"></b><button class="btn" id="gNext" aria-label="Next week">›</button></div>
       <button class="btn dark" id="gToday">Today</button>
     </div>
@@ -244,22 +255,83 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="save" id="cSave">Save</button></div>
   </form></dialog>
 
-  <section id="v-daily" class="panel hidden">
-    <div class="hd"><h1>Day list<small>One day, every active employee</small></h1><button class="btn" data-back>‹ Back to attendance</button></div>
-    <div class="bar">
-      <label>Date<input type="date" id="dDate"></label>
-      <label>Shift<select id="dShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
-      <label>Search<input id="dQ" placeholder="Name or ID"></label>
-      <button class="btn" id="dPrev">◀ Day</button><button class="btn" id="dNext">Day ▶</button>
-      <button class="btn" id="dFill">Mark blanks Present</button>
+  <section id="v-today" class="panel">
+<style>
+.tstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-bottom:10px}
+.tstrip div{padding:10px 14px;border-radius:10px;background:var(--bg)}
+.tstrip b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tstrip span{font-size:12px;color:var(--mut);font-weight:600}
+.tstrip .big{border-left:4px solid #2BBF9F}
+.agl{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mut);margin:0 0 14px}
+.agl b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tw{overflow:auto;max-height:calc(100vh - 290px);border:1px solid var(--line);border-radius:10px}
+table.t th{position:sticky;top:0;z-index:1}
+table.t td{padding:5px 8px}
+table.t td.nm{font-weight:600;white-space:nowrap}
+table.t td.nm small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+table.t select.st{width:150px}
+table.t input.nt{min-width:160px}
+.stc{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.stc input{width:66px;min-height:32px;padding:4px 6px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.stc input:disabled{opacity:.35}
+.stc button{all:unset;cursor:pointer;color:var(--mut);padding:2px 6px;border-radius:6px;font-size:12px}
+.stc button:hover{background:var(--bg);color:var(--ink)}
+.stc em{font-style:normal;font-size:11px;color:var(--teal);font-weight:600}
+.una{background:light-dark(#FFF4D6,#3b2f10);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+.una b{font-weight:700}
+.una span{display:inline-block;margin:4px 10px 0 0;background:var(--card);border-radius:6px;padding:2px 8px;color:var(--ink)}
+tr.off td{opacity:.6}
+</style>
+    <div class="hd">
+      <h1 id="tTitle">Overview<small id="tSub"></small></h1>
+      <div class="wk"><button class="btn" id="dPrev" aria-label="Previous day">‹</button><input type="date" id="dDate" aria-label="Date"><button class="btn" id="dNext" aria-label="Next day">›</button></div>
+      <button class="btn dark" id="dToday">Today</button>
     </div>
-    <div class="stats" id="dStats"></div>
-    <div class="scroll"><table><thead><tr><th>Employee</th><th>ID</th><th>Shift</th><th>Status</th><th>Excused</th><th>Note</th></tr></thead><tbody id="dRows"></tbody></table></div>
-    <p class="note">Changes save as you make them. Only active employees are listed.</p>
+    <div class="tstrip" id="dStats"></div>
+    <div class="agl" id="dAg"></div>
+    <div class="bar">
+      <input id="dQ" placeholder="Search name or ID" style="width:190px">
+      <button class="btn pri" id="gUpload">Upload punches</button>
+      <button class="btn pri" id="tUpload">Upload scan trace</button>
+      <button class="btn" id="dFill">Mark blanks Present</button>
+      <button class="btn" id="tCopy">Copy stations from last day</button>
+      <button class="btn" id="tWeek">Week view</button>
+    </div>
+    <div id="tUna"></div>
+    <div class="tw"><table class="t"><thead><tr><th>Employee</th><th>Shift</th><th>Status</th><th>Excused</th><th>Note</th><th>Station</th><th class="n">Books</th><th class="n">Books/hr</th></tr></thead><tbody id="dRows"></tbody></table></div>
+    <p class="note" id="tFoot">Changes save as you make them. Stations: type the station number (e.g. 515). Use ⋯ for a late start, a station move, or a trainee.</p>
+  </section>
+
+  <dialog id="sDlg"><form method="dialog" id="sForm">
+    <h2 id="sWho">Station</h2>
+    <p class="note" style="margin:0 0 12px">Books go to whoever is on a station at the time of each scan. Leave times blank for the whole shift.</p>
+    <div class="grid2">
+      <label>Station<input id="sSt" inputmode="numeric" placeholder="515"></label>
+      <label>Started there at (if late / took over)<input type="time" id="sFr"></label>
+      <label>Moved to station<input id="sSt2" inputmode="numeric" placeholder="520"></label>
+      <label>Moved at<input type="time" id="sAt"></label>
+    </div>
+    <div class="full" style="margin-top:10px"><label>Training with (trainee only, leave station blank)<select id="sTr"><option value="">—</option></select></label></div>
+    <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="save" id="sSave">Save</button></div>
+  </form></dialog>
+
+  <section id="v-trace" class="panel hidden">
+    <div class="hd"><h1>Upload scan trace<small>Central Scan Trace from AI Scanning (Press or Hubble, CSV or Excel)</small></h1><button class="btn" data-back>‹ Overview</button></div>
+    <div class="drop">
+      <p style="margin-top:0"><b>Upload the Central Scan Trace export.</b> Upload Press and Hubble separately; each replaces only its own project for that day.</p>
+      <input type="file" id="xFile" accept=".csv,.xlsx,.xls">
+      <p class="note">Only TXCA stations are counted. A work day runs 4:00 AM to 4:00 AM. Fails: image-quality on both projects, missing/weird pages on Press. Hubble fails from the QC Rejection Report and book values come from the daily automatic pull.</p>
+    </div>
+    <div id="xPrev" style="margin-top:14px"></div>
+  </section>
+
+  <section id="v-soon" class="panel hidden">
+    <div class="hd"><h1 id="soonT">Coming soon</h1></div>
+    <div class="drop" style="padding:48px 22px"><b id="soonB">This page is a placeholder.</b><p class="note">It's reserved for a future version of ARC Workforce.</p></div>
   </section>
 
   <section id="v-import" class="panel hidden">
-    <div class="hd"><h1>Upload punches<small>NGTeco time clock export</small></h1><button class="btn" data-back>‹ Back to attendance</button></div>
+    <div class="hd"><h1>Upload punches<small>NGTeco time clock export</small></h1><button class="btn" data-back>‹ Overview</button></div>
     <div class="bar">
       <label>Which shift is this file for?<select id="iShift"><option value="">Pick the shift</option><option>1st</option><option>2nd</option><option value="both">Both shifts</option></select></label>
       <label>1st shift start<input type="time" id="iS1" value="06:00"></label>
@@ -276,7 +348,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
   </section>
 
   <section id="v-report" class="panel hidden">
-    <div class="hd"><h1>Attendance report<small>Active employees only</small></h1></div>
+    <div class="hd"><h1>Reports<small>Attendance · active employees only</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="true">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button></div></div>
     <div class="bar">
       <label>From<input type="date" id="rFrom"></label>
       <label>To<input type="date" id="rTo"></label>
@@ -292,7 +364,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
   </section>
 
   <section id="v-prod" class="panel hidden">
-    <div class="hd"><h1>Productivity<small>Daily totals per person from the scan sheets</small></h1></div>
+    <div class="hd"><h1>Reports<small>Productivity · daily totals per person</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="true">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button></div></div>
     <div class="bar">
       <label>From<input type="date" id="pFrom"></label>
       <label>To<input type="date" id="pTo"></label>
@@ -305,7 +377,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
     <div id="pSum" class="note" style="margin-bottom:10px"></div>
     <div class="stats" id="pStats"></div>
     <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Days</th><th class="n">Books</th><th class="n">Press</th><th class="n">Hubble</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th><th class="n">Fail %</th><th class="n">Book value</th></tr></thead><tbody id="pRows"></tbody></table></div>
-    <p class="note">Daily totals per person, from the scan sheets. Hours run from first to last scan, minus the break. Click a row for that person's days.</p>
+    <p class="note">Daily totals per person, from the scan trace and station board (scan sheets before Dec 2026). Hours run from first to last scan, minus the break. Click a row for that person's days.</p>
   </section>
 
   <section id="v-staff" class="panel hidden">
@@ -326,7 +398,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
 @media(max-width:900px){.cards{grid-template-columns:1fr}}
 </style>
     <div class="hd">
-      <h1>Attendance &amp; staffing<small>Austin Super Center · Coverage, attendance and staffing levels</small></h1>
+      <h1>Reports<small>Staffing by agency · coverage and attendance</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="true">Staffing by agency</button></div>
       <select id="sPer" aria-label="Period"><option value="today">Today</option><option value="yday">Yesterday</option><option value="week">This week</option><option value="month">This month</option></select>
     </div>
     <div class="kpi"><small>Attendance rate</small><b id="sRate">—</b><span class="note" id="sRateN"></span></div>
@@ -343,7 +415,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
   </section>
 
   <section id="v-roster" class="panel hidden">
-    <div class="hd"><h1>Employees<small>Roster, shifts and setup</small></h1></div>
+    <div class="hd"><h1>People<small>Roster, shifts and setup · click someone for their history</small></h1></div>
     <div class="bar">
       <label>Search<input id="eQ" placeholder="Name, ID, username"></label>
       <label>Show<select id="eAct"><option value="1">Active</option><option value="0">Inactive</option><option value="">Everyone</option></select></label>
@@ -379,6 +451,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
   </div>
   <div class="full"><label>Special schedule start times (leave blank for the normal shift start)</label>
     <div class="sch" id="eSch"></div></div>
+  <div id="eHist" class="full" style="margin-top:14px"></div>
   <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" id="eSave" value="save">Save</button></div>
 </form></dialog>
 <datalist id="agList"></datalist>
@@ -391,6 +464,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
 </form></dialog>
 <dialog id="pDlg"><form method="dialog"><h2 id="pTitle"></h2><div id="pBody"></div><div class="acts"><button class="btn">Close</button></div></form></dialog>
 
+<script src="attrib.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -408,9 +482,11 @@ let EMP={}, SCH={}, dayDoc={}, dayUnsub=null;
 const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?' ok':'');clearTimeout(show.t);if(ok)show.t=setTimeout(()=>m.className='msg hidden',4000)};
 
 // ---------- tabs
-const view=v=>{$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==(['daily','import'].includes(v)?'grid':v)));$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
-$$('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['grid','daily','import','report','prod','roster','staff'].includes(v))view(v)});
+const NAVOF={grid:'today',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
+const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff'].includes(v))LASTREP=v;$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
+$$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
+$$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','roster','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -451,42 +527,130 @@ function subGrid(){if(!db)return;gUnsub&&gUnsub();gDocs={};renderGrid();const en
   gUnsub=db.collection('att').where('date','>=',from).where('date','<=',to).onSnapshot(s=>{clearTimeout(t);gDocs={};s.docs.forEach(d=>gDocs[d.id]=d.data());const a=document.activeElement;if(!(a&&a.tagName=='SELECT'&&a.closest('#gBody')))renderGrid()},e=>{clearTimeout(t);show('Could not load the week: '+e.message)})}
 $('#gPrev').onclick=()=>{gWeek=addDays(gWeek,-7);subGrid()};$('#gNext').onclick=()=>{gWeek=addDays(gWeek,7);subGrid()};$('#gToday').onclick=()=>{gWeek=monday(today);subGrid()};
 $('#gQ').oninput=renderGrid;$('#gUpload').onclick=()=>view('import');
-$$('[data-back]').forEach(b=>b.onclick=()=>view('grid'));
-$('#gHead').onclick=e=>{const th=e.target.closest('th[data-d]');if(!th)return;$('#dDate').value=th.dataset.d;$('#dShift').value=SHIFT;subDay();view('daily')};
+$$('[data-back]').forEach(b=>b.onclick=()=>view('today'));
+$('#gHead').onclick=e=>{const th=e.target.closest('th[data-d]');if(!th)return;$('#dDate').value=th.dataset.d;subDay();view('today')};
 $('#gBody').addEventListener('change',async e=>{const s=e.target.closest('select[data-k]');if(!s)return;const {k,d}=s.dataset;const v=((gDocs[d]||{}).r||{})[k]||{};const st=C2S[s.value]||'';s.className=s.value?'s-'+s.value:'';
   try{await setDay(d,k,st||v.x||v.n?{s:st,x:!!v.x,n:v.n||''}:null);show('Saved '+EMP[k].name+' · '+fmtD(d),true)}catch(err){show('Could not save: '+err.message)}});
 $('#gBody').addEventListener('click',e=>{const b=e.target.closest('button.ni');if(!b)return;const {k,d}=b.dataset;const v=((gDocs[d]||{}).r||{})[k]||{};cellSel={k,d,s:v.s||''};
   $('#cWho').textContent=EMP[k].name+' · '+DAYS[parseD(d).getDay()]+', '+fmtD(d)+(v.s?' · '+v.s:'');$('#cEx').checked=!!v.x;$('#cNote').value=v.n||'';$('#cSave').disabled=!canWrite;$('#cDlg').showModal()});
 $('#cForm').addEventListener('submit',async ev=>{if(!ev.submitter||ev.submitter.value!='save')return;ev.preventDefault();const {k,d}=cellSel;const cur=((gDocs[d]||{}).r||{})[k]||{};const x=$('#cEx').checked,n=$('#cNote').value.trim();const s=cur.s||'';
   try{await setDay(d,k,s||x||n?{s,x,n}:null);$('#cDlg').close();show('Saved note for '+EMP[k].name,true)}catch(err){show('Could not save: '+err.message)}});
-$('#shiftAll').onclick=()=>{SHIFT=SHIFT==''?'1st':SHIFT=='1st'?'2nd':'';$('#shiftAll').textContent='Shift: '+(SHIFT||'All')+' ⟳';['#dShift','#rShift','#pShift','#eShift'].forEach(s=>$(s).value=SHIFT);renderGrid();renderDaily();renderRoster();if(REP)runReport();if(PR)runProd();if(ST)runStaff()};
+$('#shiftAll').onclick=()=>{SHIFT=SHIFT==''?'1st':SHIFT=='1st'?'2nd':'';$('#shiftAll').textContent='Shift: '+(SHIFT||'All')+' ⟳';['#rShift','#pShift','#eShift'].forEach(s=>$(s).value=SHIFT);renderGrid();renderDaily();renderRoster();if(REP)runReport();if(PR)runProd();if(ST)runStaff()};
 
-// ---------- DAILY
+// ---------- TODAY (Overview: attendance + stations + production for one day)
 $('#dDate').value=today;
+let stnDoc={},prodDoc={},stnUnsub=null,prodUnsub=null,recalcT=null;
+const OFFS=['Absent','No Call','Vacation','OFF'];
+const hm12=t=>t?fmtMin(toMin(t)):'';
+const firstName=k=>EMP[k]?EMP[k].name.split(' ')[0]:'?';
+function stnText(a){if(!a)return '';if(a.tr)return 'training with '+firstName(a.tr);let t=[];if(a.fr)t.push('from '+hm12(a.fr));if(a.st2)t.push('→ '+a.st2+(a.at?' at '+hm12(a.at):''));return t.join(' ')}
 const renderDaily=()=>{
-  const date=$('#dDate').value, sh=$('#dShift').value, q=$('#dQ').value.trim().toLowerCase();
-  const r=dayDoc.r||{};
-  const list=active().filter(e=>(!sh||e.shift==sh)&&(!q||(e.name+' '+e.empId).toLowerCase().includes(q)));
-  const cnt={};list.forEach(e=>{const s=(r[e.k]&&r[e.k].s)||'Not marked';cnt[s]=(cnt[s]||0)+1});
-  $('#dStats').innerHTML=[['Listed',list.length],['Present',cnt.Present||0],['Absent',(cnt.Absent||0)+(cnt['No Call']||0)],['Late',cnt.Late||0],['Early dep.',cnt['Early Departure']||0],['Vacation/OFF',(cnt.Vacation||0)+(cnt.OFF||0)],['Not marked',cnt['Not marked']||0]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+  const date=$('#dDate').value,q=$('#dQ').value.trim().toLowerCase();
+  const r=dayDoc.r||{},sr=stnDoc.r||{},pr=prodDoc.r||{};
+  const all=active().filter(e=>!SHIFT||e.shift==SHIFT);
+  const list=all.filter(e=>!q||(e.name+' '+(e.empId||'')+' '+(sr[e.k]&&sr[e.k].st||'')).toLowerCase().includes(q));
+  $('#tSub').textContent=(date==today?'Today · ':'')+DAYS[parseD(date).getDay()]+', '+fmtD(date)+', '+date.slice(0,4)+(SHIFT?' · '+SHIFT+' shift':' · both shifts');
+  const c={here:0,L:0,A:0,VO:0,none:0},ag={};let books=0,mins=0;
+  for(const e of all){const s=(r[e.k]||{}).s;const g=ag[e.agency||'No agency']||(ag[e.agency||'No agency']={h:0,n:0});g.n++;
+    if(s=='Present'||s=='Late'||s=='Early Departure'){c.here++;g.h++}if(s=='Late')c.L++;if(s=='Absent'||s=='No Call')c.A++;if(s=='Vacation'||s=='OFF')c.VO++;if(!s)c.none++;
+    const p=pr[e.k];if(p){books+=(p.pb||0)+(p.hb||0);mins+=p.m||0}}
+  const una=Object.entries(prodDoc.u||{});const unaN=una.reduce((t,[,o])=>t+o.n,0);
+  $('#dStats').innerHTML=[[`${c.here} / ${all.length}`,'Here','big'],[c.L,'Late'],[c.A,'Absent / no call'],[c.VO,'Vacation / OFF'],[c.none,'Not marked'],[books?fmt(books):'—','Books scanned'],[mins?(books/(mins/60)).toFixed(1):'—','Books / hr'],[unaN?fmt(unaN):'0','Unassigned books']]
+    .map(([b,a,k])=>`<div class="${k||''}"><b>${b}</b><span>${a}</span></div>`).join('');
+  $('#dAg').innerHTML=Object.entries(ag).sort((a,b)=>b[1].n-a[1].n).map(([a,o])=>`<span>${esc(a)} <b>${o.h}/${o.n}</b></span>`).join('');
+  $('#tUna').innerHTML=una.length?`<div class="una"><b>${fmt(unaN)} books have no one on their station.</b> Put the right person on that station below (use ⋯ for times) and the numbers update by themselves.<br>${una.sort((a,b)=>b[1].n-a[1].n).map(([st,o])=>`<span>Station ${esc(st)} · ${o.n} books · ${esc(hm12(o.fs))}–${esc(hm12(o.ls))}</span>`).join('')}</div>`:'';
   const dis=canWrite?'':' disabled';
-  $('#dRows').innerHTML=list.map(e=>{const v=r[e.k]||{};const sp=schedFor(e.k,date);return `<tr data-k="${esc(e.k)}"><td>${esc(e.name)}${sp?` <span class="note">starts ${esc(fmtMin(toMin(sp)))}</span>`:''}</td><td class="dim">${esc(e.empId)}</td><td>${esc(e.shift)}</td>
-  <td><select class="st"${dis}><option value="">—</option>${STAT.map(s=>`<option${v.s==s?' selected':''}>${s}</option>`).join('')}</select></td>
-  <td><input type="checkbox" class="ex"${v.x?' checked':''}${dis} style="width:20px;height:20px;min-height:auto"></td>
-  <td><input type="text" class="nt" value="${esc(v.n||'')}"${dis}></td></tr>`}).join('')||'<tr><td colspan="6" class="dim">No one matches.</td></tr>';
+  $('#dRows').innerHTML=list.map(e=>{const v=r[e.k]||{},a=sr[e.k]||{},p=pr[e.k];const off=OFFS.includes(v.s);const sp=schedFor(e.k,date);const b=p?(p.pb||0)+(p.hb||0):0;
+    return `<tr data-k="${esc(e.k)}" class="${off?'off':''}"><td class="nm">${esc(e.name)}<small>${esc(e.agency||'')}${sp?' · starts '+esc(fmtMin(toMin(sp))):''}</small></td><td>${esc(e.shift)}</td>
+    <td><select class="st"${dis}><option value="">—</option>${STAT.map(s=>`<option${v.s==s?' selected':''}>${s}</option>`).join('')}</select></td>
+    <td><input type="checkbox" class="ex"${v.x?' checked':''}${dis} style="width:20px;height:20px;min-height:auto"></td>
+    <td><input type="text" class="nt" value="${esc(v.n||'')}"${dis}></td>
+    <td><div class="stc"><input class="stn" value="${esc(a.st||'')}" inputmode="numeric" aria-label="Station for ${esc(e.name)}"${off||a.tr||!canWrite?' disabled':''}><button type="button" class="sx" title="Late start, station move or trainee"${dis}>⋯</button><em>${esc(stnText(a))}</em></div></td>
+    <td class="n">${b?'<b>'+fmt(b)+'</b>':''}</td><td class="n">${p&&p.m?(b/(p.m/60)).toFixed(1):''}</td></tr>`}).join('')||'<tr><td colspan="8" class="dim">No one matches.</td></tr>';
 };
 const saveRow=async tr=>{const k=tr.dataset.k,date=$('#dDate').value;const s=tr.querySelector('.st').value,x=tr.querySelector('.ex').checked,n=tr.querySelector('.nt').value.trim();
   try{await setDay(date,k,s||x||n?{s,x,n}:null);show('Saved '+EMP[k].name,true)}catch(e){show('Could not save: '+(e.message||e.code))}};
-$('#dRows').addEventListener('change',e=>{const tr=e.target.closest('tr[data-k]');if(tr)saveRow(tr)});
-const subDay=()=>{if(!db)return;dayUnsub&&dayUnsub();dayDoc={};renderDaily();const t=setTimeout(()=>show('Still loading this day…'),10000);
-  dayUnsub=db.doc('att/'+$('#dDate').value).onSnapshot(s=>{clearTimeout(t);dayDoc=s.exists?s.data():{};const a=document.activeElement;if(!(a&&a.closest&&a.closest('#dRows')&&a.classList.contains('nt')))renderDaily()},e=>{clearTimeout(t);show('Could not load the day: '+e.message)})};
-$('#dDate').onchange=subDay;$('#dShift').onchange=renderDaily;$('#dQ').oninput=renderDaily;
+async function setStn(date,k,val){const ref=db.doc('stn/'+date);const body={date,r:{[k]:val}};
+  try{await ref.update(body)}catch(e){if(e&&e.code=='invalid_argument'){const sn=await ref.get();if(sn.exists)throw e;await ref.set({date,r:val?{[k]:val}:{}})}else throw e}
+  queueRecalc(date)}
+const cleanStn=o=>{const v={};for(const f of ['st','fr','st2','at','tr'])if(o[f])v[f]=String(o[f]).trim();return Object.keys(v).length?v:null};
+$('#dRows').addEventListener('change',async e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const k=tr.dataset.k;
+  if(e.target.classList.contains('stn')){const val=e.target.value.trim().replace(/\D/g,'');e.target.value=val;const cur=(stnDoc.r||{})[k]||{};
+    try{await setStn($('#dDate').value,k,cleanStn({...cur,st:val}));show(val?EMP[k].name+' on station '+val:'Cleared station for '+EMP[k].name,true)}catch(err){show('Could not save: '+err.message)}return}
+  saveRow(tr)});
+let stnK=null;
+$('#dRows').addEventListener('click',e=>{const b=e.target.closest('button.sx');if(!b)return;stnK=b.closest('tr').dataset.k;const a=(stnDoc.r||{})[stnK]||{};
+  $('#sWho').textContent=EMP[stnK].name+' · '+fmtD($('#dDate').value);$('#sSt').value=a.st||'';$('#sFr').value=a.fr||'';$('#sSt2').value=a.st2||'';$('#sAt').value=a.at||'';
+  const r=dayDoc.r||{};$('#sTr').innerHTML='<option value="">—</option>'+active().filter(x=>x.k!=stnK&&!OFFS.includes((r[x.k]||{}).s)).map(x=>`<option value="${esc(x.k)}"${x.k==a.tr?' selected':''}>${esc(x.name)}${(stnDoc.r||{})[x.k]&&stnDoc.r[x.k].st?' · '+esc(stnDoc.r[x.k].st):''}</option>`).join('');
+  $('#sSave').disabled=!canWrite;$('#sDlg').showModal()});
+$('#sForm').addEventListener('submit',async ev=>{if(!ev.submitter||ev.submitter.value!='save')return;ev.preventDefault();
+  const d=n=>String(n||'').replace(/\D/g,'');const tr=$('#sTr').value;
+  const v=cleanStn(tr?{tr}:{st:d($('#sSt').value),fr:$('#sFr').value,st2:d($('#sSt2').value),at:$('#sAt').value});
+  if(v&&v.st2&&!v.at)return show('Add the time they moved to station '+v.st2+'.');
+  try{await setStn($('#dDate').value,stnK,v);$('#sDlg').close();show('Saved station for '+EMP[stnK].name,true)}catch(err){show('Could not save: '+err.message)}});
+$('#tCopy').onclick=async()=>{const date=$('#dDate').value;const from=addDays(date,-45);
+  try{const docs=(await db.collection('stn').where('date','>=',from).where('date','<',date).get()).docs.map(d=>d.data()).filter(d=>Object.keys(d.r||{}).length).sort((a,b)=>a.date<b.date?-1:1);
+    const last=docs.pop();if(!last)return show('No earlier station board to copy from.');
+    const cur=stnDoc.r||{},r=dayDoc.r||{},add={};
+    for(const e of active()){const a=last.r[e.k];if(!a||!a.st||cur[e.k]||OFFS.includes((r[e.k]||{}).s))continue;if(SHIFT&&e.shift!=SHIFT)continue;add[e.k]={st:a.st}}
+    if(!Object.keys(add).length)return show('Nothing to copy: everyone already has a station or is off.',true);
+    const ref=db.doc('stn/'+date);const sn=await ref.get();sn.exists?await ref.update({date,r:add}):await ref.set({date,r:add});
+    queueRecalc(date);show(`Copied ${Object.keys(add).length} stations from ${fmtD(last.date)}. Fix anyone who moved.`,true)}catch(e){show('Could not copy: '+e.message)}};
+function queueRecalc(date){clearTimeout(recalcT);recalcT=setTimeout(()=>recalc(date),3000)}
+async function recalc(date,quiet){try{const t=await db.doc('trc/'+date).get();if(!t.exists||!(t.data().rows||[]).length)return false;
+    const sn=await db.doc('stn/'+date).get();const res=ARCPROD.attribute(t.data().rows,sn.exists?sn.data().r||{}:{},EMP);
+    await db.doc('prod/'+date).set({date,src:'trace',r:res.r,u:res.u});if(!quiet)show('Production numbers updated for '+fmtD(date),true);return res}
+  catch(e){show('Could not update production: '+e.message);return false}}
+const subDay=()=>{if(!db)return;[dayUnsub,stnUnsub,prodUnsub].forEach(u=>u&&u());dayDoc={};stnDoc={};prodDoc={};renderDaily();const date=$('#dDate').value;const t=setTimeout(()=>show('Still loading this day…'),10000);
+  const busy=()=>{const a=document.activeElement;return a&&a.closest&&a.closest('#dRows')&&(a.classList.contains('nt')||a.classList.contains('stn'))};
+  dayUnsub=db.doc('att/'+date).onSnapshot(s=>{clearTimeout(t);dayDoc=s.exists?s.data():{};if(!busy())renderDaily()},e=>{clearTimeout(t);show('Could not load the day: '+e.message)});
+  stnUnsub=db.doc('stn/'+date).onSnapshot(s=>{stnDoc=s.exists?s.data():{};if(!busy())renderDaily()},()=>{});
+  prodUnsub=db.doc('prod/'+date).onSnapshot(s=>{prodDoc=s.exists?s.data():{};if(!busy())renderDaily()},()=>{})};
+$('#dDate').onchange=subDay;$('#dQ').oninput=renderDaily;
 $('#dPrev').onclick=()=>{$('#dDate').value=addDays($('#dDate').value,-1);subDay()};
 $('#dNext').onclick=()=>{$('#dDate').value=addDays($('#dDate').value,1);subDay()};
-$('#dFill').onclick=async()=>{const date=$('#dDate').value,sh=$('#dShift').value,r=dayDoc.r||{};const blanks=active().filter(e=>(!sh||e.shift==sh)&&!(r[e.k]&&r[e.k].s));
+$('#dToday').onclick=()=>{$('#dDate').value=today;subDay()};
+$('#tWeek').onclick=()=>{gWeek=monday($('#dDate').value);subGrid();view('grid')};
+$('#dFill').onclick=async()=>{const date=$('#dDate').value,r=dayDoc.r||{};const blanks=active().filter(e=>(!SHIFT||e.shift==SHIFT)&&!(r[e.k]&&r[e.k].s));
   if(!blanks.length)return show('Everyone listed is already marked.',true);
   const add={};blanks.forEach(e=>add[e.k]={s:'Present',x:false,n:''});
   try{const ref=db.doc('att/'+date);const sn=await ref.get();sn.exists?await ref.update({date,r:add}):await ref.set({date,r:add});show(blanks.length+' marked Present',true)}catch(e){show('Could not save: '+e.message)}};
+
+// ---------- SCAN TRACE UPLOAD
+let TR=null;
+$('#tUpload').onclick=()=>{$('#xPrev').innerHTML='';$('#xFile').value='';view('trace')};
+$('#xFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#xPrev').innerHTML='<p class="note">Reading…</p>';
+  try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',raw:/\.csv$/i.test(f.name)});const ws=wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});const hi=rows.findIndex(r=>r.some(c=>/^scan\s*station$/i.test(String(c).trim())));
+    if(hi<0)throw new Error('No "Scan Station" column found. Is this the Central Scan Trace?');
+    TR=ARCPROD.parseTrace(rows[hi].map(String),rows.slice(hi+1),{project:/hubble/i.test(f.name)?'H':'P'});TR.file=f.name;
+    const ds=Object.entries(TR.byDate).sort((a,b)=>b[1].length-a[1].length);if(!ds.length)throw new Error('No TXCA scans in this file.');
+    TR.pick=ds[0][0];xPreview()}catch(err){$('#xPrev').innerHTML='';show(err.message)}};
+async function xPreview(){const d=TR.pick,rows=TR.byDate[d];const projs=[...new Set(rows.map(r=>r[0]))];
+  const sn=await db.doc('stn/'+d).get();const stn=sn.exists?sn.data().r||{}:{};
+  const t=await db.doc('trc/'+d).get();const keep=t.exists?(t.data().rows||[]).filter(r=>!projs.includes(r[0])):[];
+  const res=ARCPROD.attribute(keep.concat(rows),stn,EMP);TR.keep=keep;
+  const una=Object.entries(res.u);const P=rows.filter(r=>r[0]=='P').length,H=rows.length-P;
+  $('#xPrev').innerHTML=`<div class="bar"><label>Work day<select id="xDay">${Object.entries(TR.byDate).sort().map(([x,r])=>`<option value="${x}"${x==d?' selected':''}>${DAYS[parseD(x).getDay()].slice(0,3)} ${fmtD(x)} · ${r.length} books</option>`).join('')}</select></label></div>
+  <div class="stats"><div><b>${fmt(rows.length)}</b><span>Books in this file (${P?'Press '+fmt(P):''}${P&&H?', ':''}${H?'Hubble '+fmt(H):''})</span></div><div><b>${new Set(rows.map(r=>r[1])).size}</b><span>Stations</span></div><div><b>${Object.keys(res.r).length}</b><span>People credited</span></div><div><b>${fmt(una.reduce((a,[,o])=>a+o.n,0))}</b><span>Unassigned books</span></div><div><b>${rows.filter(r=>r[4]).length}</b><span>QC fails</span></div></div>
+  ${keep.length?`<p class="note">Keeps the ${fmt(keep.length)} ${projs.includes('P')?'Hubble':'Press'} books already saved for this day.</p>`:''}
+  ${Object.keys(stn).length?'':'<div class="msg">No station board for this day yet. Save anyway, then set stations on the Overview and the numbers fill in.</div>'}
+  ${una.length?`<div class="una"><b>No one on:</b><br>${una.sort((a,b)=>b[1].n-a[1].n).map(([st,o])=>`<span>Station ${esc(st)} · ${o.n} books · ${esc(hm12(o.fs))}–${esc(hm12(o.ls))}</span>`).join('')}</div>`:''}
+  <button class="btn pri" id="xGo"${canWrite?'':' disabled'}>Save ${fmt(rows.length)} books for ${fmtD(d)}</button>`;
+  $('#xDay').onchange=ev=>{TR.pick=ev.target.value;xPreview()};
+  $('#xGo').onclick=async()=>{const b=$('#xGo');b.disabled=true;b.textContent='Saving…';
+    try{await db.doc('trc/'+d).set({date:d,rows:TR.keep.concat(rows),files:[TR.file]});await recalc(d,true);
+      show(`Saved ${fmt(rows.length)} books for ${fmtD(d)}.`,true);$('#dDate').value=d;subDay();view('today')}catch(err){show('Could not save: '+err.message);b.disabled=false;b.textContent='Try again'}}}
+
+// ---------- PERSON HISTORY (in the People dialog)
+async function empHist(k){const box=$('#eHist');if(!k){box.innerHTML='';return}box.innerHTML='<p class="note">Loading last 30 days…</p>';
+  try{const from=addDays(today,-29);const att=(await db.collection('att').where('date','>=',from).where('date','<=',today).get()).docs.map(d=>d.data());const pd=await prodRange(from,today);
+    if(editK!=k)return;const recs=att.map(d=>({d:d.date,v:(d.r||{})[k]})).filter(x=>x.v&&x.v.s).sort((a,b)=>a.d<b.d?1:-1);
+    const c={};recs.forEach(x=>c[x.v.s]=(c[x.v.s]||0)+1);const p=sumP(pd.map(d=>({d:d.date,v:(d.r||{})[k]})).filter(x=>x.v),'');
+    const odd=recs.filter(x=>x.v.s!='Present');
+    box.innerHTML=`<label>Last 30 days</label><div class="stats" style="margin:6px 0 8px"><div><b>${(c.Present||0)+(c.Late||0)+(c['Early Departure']||0)}</b><span>Days here</span></div><div><b>${(c.Absent||0)+(c['No Call']||0)}</b><span>Absent / no call</span></div><div><b>${c.Late||0}</b><span>Late</span></div><div><b>${p.b?fmt(p.b):'—'}</b><span>Books</span></div><div><b>${p.m?p.bph.toFixed(1):'—'}</b><span>Books/hr</span></div></div>
+    ${odd.length?`<div class="scroll" style="max-height:160px"><table><tbody>${odd.map(x=>`<tr><td>${esc(fmtD(x.d))}</td><td><span class="${cls(x.v.s)}">${esc(x.v.s)}</span>${x.v.x?' <span class="note">excused</span>':''}</td><td class="dim">${esc(x.v.n||'')}</td></tr>`).join('')}</tbody></table></div>`:''}`}
+  catch(e){box.innerHTML=''}}
 
 // ---------- IMPORT
 let PUNCH=null;
@@ -656,7 +820,7 @@ let editK=null;
 const openEmp=k=>{editK=k;const e=k?EMP[k]:{active:true,shift:'1st'};const f=$('#eForm');$('#eTitle').textContent=k?e.name:'Add employee';
   ['name','empId','agency','shift','dept','username','phone','email','birthday'].forEach(n=>f[n].value=e[n]||(n=='shift'?'1st':''));['active','onboarded','whitelisted','setup'].forEach(n=>f[n].checked=!!e[n]);
   $('#eSch').innerHTML=DAYS.slice(1).concat('Sunday').map(d=>{const s=k&&Object.values(SCH).find(x=>x.emp==k&&x.day==d);return `<label>${d.slice(0,3)}<input type="time" data-d="${d}" value="${esc(s?s.start.padStart(5,'0'):'')}"></label>`}).join('');
-  $('#eSave').disabled=!canWrite;$('#eDlg').showModal()};
+  $('#eSave').disabled=!canWrite;$('#eDlg').showModal();empHist(k)};
 $('#eRows').onclick=e=>{const tr=e.target.closest('tr[data-k]');if(tr)openEmp(tr.dataset.k)};
 $('#eAdd').onclick=()=>openEmp(null);
 $('#eForm').addEventListener('submit',async ev=>{if(ev.submitter&&ev.submitter.value!='save')return;ev.preventDefault();const f=ev.target;
@@ -694,7 +858,7 @@ $('#seedBtn').onclick=async()=>{const b=$('#seedBtn');b.disabled=true;try{const 
     renderRoster();renderDaily();renderGrid()},e=>show('Roster unavailable: '+e.message));
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['grid','daily','import','report','prod','roster','staff'].includes(v)?v:'grid');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','roster','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>
