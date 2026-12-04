@@ -63,7 +63,7 @@ body.mv #gear,#gear:focus-visible{opacity:1}
 .bgart{position:fixed;inset:0;z-index:-1;pointer-events:none;background-size:46vmin auto;opacity:.1}
 .deco{position:fixed;z-index:-1;pointer-events:none;opacity:.3;height:18vmin}
 .fig{display:block;object-fit:contain;filter:drop-shadow(0 0 .8vmin #d6f25e55)}
-.t{position:relative}.t .fig{position:absolute;right:.8vmin;top:.8vmin;height:var(--bk,9vmin);max-width:38%}
+.t{position:relative}.t .fig{position:absolute;right:.8vmin;top:.8vmin;height:var(--bk,9vmin);max-width:30%}
 .t .fig.peek{background:#f1f8cf;border-radius:1vmin;padding:.3vmin}
 .r .fig{height:var(--bkr,5vmin);max-width:100%;margin:auto}
 .r .fig.peek{background:#f1f8cf;border-radius:.8vmin;padding:.2vmin}
@@ -115,20 +115,21 @@ let day=U.get('date')||ymd(new Date());
 let TRC=null,unsub=null;
 const db=await claude.use('db');
 // ---- Smiski figures
-const IMG={};const FIGS=['p_thumbs','p_sit','p_peek','p_laptop','p_ladder','p_carry','s_sleep','s_meditate','s_hula','s_sweater','s_laptop','s_pour','s_sad','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_pencil','s_head','s_foot','sheet'];
+const IMG={};const FIGS=['p_thumbs','p_tired','p_sit','p_peek','p_laptop','p_ladder','p_carry','s_sleep','s_meditate','s_hula','s_sweater','s_laptop','s_pour','s_sad','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_pencil','s_head','s_foot','sheet'];
 await Promise.all(FIGS.map(n=>window.arcAsset(n+'.png').then(u=>IMG[n]=u).catch(()=>{})));
 const fig=(n,c)=>IMG[n]?`<img class="fig ${c||''}" src="${IMG[n]}" alt="">`:'';
 if(IMG.sheet)$('#bgart').style.backgroundImage=`url(${IMG.sheet})`;
 $('#hfig').innerHTML=fig('p_laptop');
 // a few figures scattered in the background, changing each hour
-function scatter(seed){document.querySelectorAll('.deco').forEach(e=>e.remove());const pool=FIGS.filter(n=>n.startsWith('s_'));let r=seed;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
-  [[2,30],[90,45],[4,70],[88,82],[46,92]].forEach(([x,y])=>{const n=pool[Math.floor(rnd()*pool.length)];if(!IMG[n])return;const im=document.createElement('img');im.className='deco';im.src=IMG[n];im.style.left=x+'vw';im.style.top=y+'vh';im.style.transform=`translate(-50%,-50%) rotate(${Math.round(rnd()*30-15)}deg)`;document.body.appendChild(im)})}
+function scatter(seed){document.querySelectorAll('.deco').forEach(e=>e.remove());const pool=FIGS.filter(n=>n.startsWith('s_')||n=='p_sit');let r=seed;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
+  [[3,24],[96,30],[2,48],[97,56],[3,74],[96,80],[30,97],[70,97],[50,14]].forEach(([x,y])=>{const n=pool[Math.floor(rnd()*pool.length)];if(!IMG[n])return;const im=document.createElement('img');im.className='deco';im.src=IMG[n];im.style.left=x+'vw';im.style.top=y+'vh';im.style.transform=`translate(-50%,-50%) rotate(${Math.round(rnd()*30-15)}deg)`;document.body.appendChild(im)})}
 scatter(new Date().getHours()+1);
-const CHEER=['s_hula','s_sweater','s_laptop','s_pencil'];
+const CHEER=['s_hula','s_sweater','s_laptop','s_pencil','s_meditate','s_pour','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_head','s_foot','s_sad','p_sit','p_laptop','s_sleep'];
+const pal=st=>CHEER[(+st||0)%CHEER.length];
 const msg=t=>{const m=$('#msg');m.hidden=!t;m.textContent=t||''};
 function sub(){unsub&&unsub();TRC=null;unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));render()}
 sub();
-setInterval(()=>{const d=U.get('date')||ymd(new Date());if(d!==day){day=d;sub()}else render()},60000);
+let lastHr=new Date().getHours();setInterval(()=>{const d=U.get('date')||ymd(new Date());const hr=new Date().getHours();if(hr!==lastHr&&typeof scatter=='function'){lastHr=hr;scatter(hr+1)}if(d!==day){day=d;sub()}else render()},60000);
 addEventListener('resize',()=>render());
 let mvT;addEventListener('mousemove',()=>{document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(()=>document.body.classList.remove('mv'),3000)});
 const openSet=()=>{const f=$('#setF');for(const n of ['view','shift','project'])f.querySelector(`input[name=${n}][value="${CFG[n]}"]`).checked=true;$('#setT').textContent='Display settings · screen '+SCREEN;$('#set').hidden=false};
@@ -167,9 +168,9 @@ function render(){
   if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 8 AM.'}</div></div>`}
   else if(CFG.view=='hour'){list.sort((a,b)=>b.h-a.h||+a.st-+b.st);const mx=Math.max(1,...list.map(o=>o.h));
     const f=fit(list.length,M,7);const hgt=f.h;
-    M.innerHTML=`<div class="rank" style="--cols:${f.c};--rows:${f.r};--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px">${list.map(o=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${esc(o.st)}<small>${o.p=='H'?'HUBBLE':'PRESS'}</small></span><span>${!o.h?fig('s_sleep'):list.indexOf(o)==0?fig('p_thumbs','hop'):o.fh?fig('p_peek','peek'):list.indexOf(o)<3?fig(CHEER[list.indexOf(o)]):''}</span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC · ':''}${fmt(o.n)} today</em></span></div>`).join('')}</div>`}
+    M.innerHTML=`<div class="rank" style="--cols:${f.c};--rows:${f.r};--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px">${list.map(o=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${esc(o.st)}<small>${o.p=='H'?'HUBBLE':'PRESS'}</small></span><span>${!o.h?fig('p_tired'):list.indexOf(o)==0?fig('p_thumbs','hop'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}</span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC · ':''}${fmt(o.n)} today</em></span></div>`).join('')}</div>`}
   else{list.sort((a,b)=>+a.st-+b.st);const f=fit(list.length,M,1.55);const s=f.s;const top=[...list].sort((a,b)=>b.h-a.h)[0];
-    M.innerHTML=`<div class="tiles" style="--cols:${f.c};--rows:${f.r};--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,120)))}px">${list.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('s_sleep'):o.fh?fig('p_peek','peek'):''}<div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${o.p=='H'?'HUBBLE':'PRESS'}</span></div>
+    M.innerHTML=`<div class="tiles" style="--cols:${f.c};--rows:${f.r};--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,120)))}px">${list.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('p_tired'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}<div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${o.p=='H'?'HUBBLE':'PRESS'}</span></div>
       <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`).join('')}</div>`}
   const hb={};for(const r of rows){const h=Math.floor(r[2]/60);if(h<endH)hb[h]=(hb[h]||0)+1}
   const hs=Object.keys(hb).map(Number);const h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
