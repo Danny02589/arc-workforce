@@ -297,7 +297,9 @@ function render(){
       return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="tiles" style="--cols:${f.c};--rows:${r}">${x.items.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('p_tired'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}<div class="h"><span class="st">${esc(o.st)}</span></div>
       <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`).join('')}</div></section>`}).join('')}</div>`}
   const hb={};for(const r of rows){const h=Math.floor((r[2]-HOFF)/60);if(h<endH)hb[h]=(hb[h]||0)+1}
-  const hs=Object.keys(hb).map(Number);const h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
+  const hs=Object.keys(hb).map(Number);let h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);
+  // 2nd shift's chart starts at its 2:30 block; 1st shift's ends with the 1:30 block
+  if(CFG.shift=='2nd'){h0=Math.max(h0,14);h1=Math.max(h1,h0)}else if(CFG.shift=='1st'){h1=Math.min(h1,13);h0=Math.min(h0,h1)}const mx=Math.max(1,...Object.values(hb));
   $('#chLb').textContent='Books per hour'+(CFG.shift?' · '+CFG.shift+' shift':'');
   const WALK=SCREEN=='2'?'p_briefcase':'p_ladder';if(!$('.walker')&&IMG[WALK])$('.chart').insertAdjacentHTML('beforeend',fig(WALK,SCREEN=='2'?'walker rev':'walker'));
   const lastH=hb[endH-1]||0,prevBest=Math.max(0,...Object.entries(hb).filter(([h])=>+h<endH-1).map(([,v])=>v));
