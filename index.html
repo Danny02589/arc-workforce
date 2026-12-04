@@ -43,8 +43,14 @@ button,input,select,textarea{font:inherit;color:inherit}
     else if(j.download_url||j.git_url){const b=await api('git/blobs/'+j.sha);const bj=await b.json();data=JSON.parse(b64d(bj.content)||'{}')}
     files[path]={data,sha:j.sha,at:Date.now()};return files[path]}
   const queues={};
+  const actor=()=>window.ARC_ACTOR||'';
+  const same=(a,b)=>{const c=o=>{if(!o||typeof o!='object')return o;const x={...o};delete x.b;delete x.t;return JSON.stringify(x)};return c(a)===c(b)};
+  // stamp who/when on each changed attendance or station entry
+  function stamp(before,after){const who=actor();if(!who||!after||!after.r)return;const at=new Date().toISOString();
+    for(const [k,v] of Object.entries(after.r)){if(v&&typeof v=='object'&&!same(v,before&&before.r&&before.r[k])){v.b=who;v.t=at}}}
   function writeFile(path,mutate,msg){const run=async()=>{for(let a=0;a<5;a++){const f=await readFile(path,a>0);const data=structuredClone(f.data);mutate(data);
-      const r=await api('contents/'+path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg||('Update '+path),content:b64e(JSON.stringify(data)),branch:cfg.branch,...(f.sha?{sha:f.sha}:{})})});
+      let m=typeof msg=='function'?msg(f.data,data):msg;m=(actor()?'['+actor()+'] ':'')+(m||('Update '+path));if(m.length>900)m=m.slice(0,897)+'…';
+      const r=await api('contents/'+path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m,content:b64e(JSON.stringify(data)),branch:cfg.branch,...(f.sha?{sha:f.sha}:{})})});
       if(r.ok){const j=await r.json();files[path]={data,sha:j.content.sha,at:Date.now()};notify(path);return}
       if(r.status==409||r.status==422){await new Promise(z=>setTimeout(z,300+Math.random()*700));continue}
       if(r.status==401||r.status==403)throw err('revoked','GitHub refused the save ('+r.status+'). Check this PC\'s access key.');
@@ -53,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -65,16 +71,18 @@ button,input,select,textarea{font:inherit;color:inherit}
     for(const p of ps){const old=files[p]&&files[p].sha;try{const f=await readFile(p,true);if(f.sha!==old)notify(p)}catch(e){}}},POLL_MS);
 
   function docRef(path){const [col,id]=path.split('/');const fp=fileFor(col,id);
+    const st=['att','stn'].includes(col);
+    const desc=verb=>(b,a)=>{try{if(window.arcDescribe){const t=window.arcDescribe(col,id,b[id],a[id]);if(t)return t}}catch(e){}return verb+' '+path};
     return {id,path,
       async get(){const f=await readFile(fp);return snapDoc(id,f.data[id]??null)},
-      set(o){return writeFile(fp,d=>{d[id]=o},'Set '+path)},
-      async update(o){const f=await readFile(fp,true);if(f.data[id]==null)throw err('invalid_argument','Document does not exist');return writeFile(fp,d=>{if(d[id]==null)throw err('invalid_argument','Document does not exist');merge(d[id],structuredClone(o))},'Update '+path)},
-      delete(){return writeFile(fp,d=>{delete d[id]},'Delete '+path)},
+      set(o){return writeFile(fp,d=>{const b=d[id];d[id]=structuredClone(o);if(st)stamp(b,d[id])},desc('Set'))},
+      async update(o){const f=await readFile(fp,true);if(f.data[id]==null)throw err('invalid_argument','Document does not exist');return writeFile(fp,d=>{if(d[id]==null)throw err('invalid_argument','Document does not exist');const b=structuredClone(d[id]);merge(d[id],structuredClone(o));if(st)stamp(b,d[id])},desc('Update'))},
+      delete(){return writeFile(fp,d=>{delete d[id]},desc('Delete'))},
       onSnapshot(next,error){const l={paths:()=>[fp],fire:async()=>{try{next(await this.get())}catch(e){error&&error(e)}}};l.fire=l.fire.bind(this);listeners.add(l);l.fire();return()=>listeners.delete(l)},
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -98,6 +106,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       const r=await fetch('https://api.github.com/repos/'+c.owner+'/'+c.repo,{headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});
       if(!r.ok){d.remove();return connectScreen('That key could not open '+c.owner+'/'+c.repo+' ('+r.status+').')}
       try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(e){}location.reload()}}
+  window.arcCommits=async(page=1,path)=>{const r=await api('commits?per_page=100&page='+page+(path?'&path='+encodeURIComponent(path):''));if(!r.ok)throw err('unavailable','GitHub history failed ('+r.status+')');return (await r.json()).map(c=>({sha:c.sha,msg:c.commit.message,at:c.commit.author.date,author:c.commit.author.name}))};
   window.arcDisconnect=()=>{try{localStorage.removeItem(CFG_KEY)}catch(e){}location.reload()};
   const ready=cfg&&cfg.token?Promise.resolve(true):new Promise(()=>{document.addEventListener('DOMContentLoaded',()=>connectScreen())});
   window.claude={use:async n=>{await ready;return n=='db'?db:n=='user'?user:n=='downloads'?downloads:null}};
@@ -196,7 +205,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
   </nav>
   <div class="sp"></div>
   <button class="shiftbtn" id="shiftAll">Shift: All ⟳</button>
-  <small id="who">Austin Super Center</small><small><a href="#" onclick="arcDisconnect();return false" style="color:#8494a9">Disconnect this PC</a></small>
+  <small id="who">Austin Super Center</small><small id="me" style="line-height:1.5"></small><small><a href="#" onclick="arcDisconnect();return false" style="color:#8494a9">Disconnect this PC</a></small>
 </aside>
 <main>
   <div id="status" class="msg hidden"></div>
@@ -346,8 +355,36 @@ tr.off td{opacity:.6}
     <div id="iPrev" style="margin-top:14px"></div>
   </section>
 
+  <div id="lock" class="hidden"></div>
+<style>
+#lock{position:fixed;inset:0;background:#111C2D;display:grid;place-items:center;z-index:90}
+#lock form{background:var(--card);color:var(--ink);border-radius:14px;padding:24px;width:min(420px,92vw);display:grid;gap:12px}
+#lock h2{margin:0;font-size:22px}#lock p{margin:0}#lock label{display:grid;gap:4px;font-weight:600;font-size:13px}
+#lock .e{color:var(--pki);font-weight:600;min-height:1em}
+#me a{color:#9fc0ff}
+#uList tr.off td{opacity:.55}
+</style>
+  <dialog id="uDlgU" style="width:min(760px,96vw)"><form method="dialog">
+    <h2>Users</h2><p class="note" style="margin:0 0 10px">Admins can edit everything and manage users. Editors can edit attendance, stations and the roster. View only can look but not change anything. PINs are stored scrambled; set a new one if someone forgets.</p>
+    <div class="scroll" style="max-height:46vh"><table><thead><tr><th>Name</th><th>Role</th><th>PIN</th><th>Status</th></tr></thead><tbody id="uList"></tbody></table></div>
+    <div class="acts"><button class="btn" value="close">Close</button></div></form>
+    <form id="uAddF" class="bar" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+      <label>Name<input name="n" required placeholder="First and last name"></label>
+      <label>Role<select name="r"><option value="editor">Editor</option><option value="viewer">View only</option><option value="admin">Admin</option></select></label>
+      <label>PIN<input name="p" required inputmode="numeric" maxlength="8" placeholder="4–8 digits" style="width:110px"></label>
+      <button class="btn pri">Add user</button></form>
+  </dialog>
+
+  <section id="v-log" class="panel hidden">
+    <div class="hd"><h1>Reports<small>Change log · every save, who made it and when</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="true">Change log</button></div></div>
+    <div class="bar"><input id="lQ" placeholder="Search: a name, a date like Dec 4, Absent…" style="width:300px"><label>Changed by<select id="lWho"></select></label>
+      <button class="btn" id="lRefresh">Refresh</button><button class="btn" id="lMore">Load older</button><button class="btn" id="lExport">Export to Excel</button><span class="note" id="lCount"></span></div>
+    <div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>What changed</th></tr></thead><tbody id="lRows"><tr><td colspan="3" class="dim">Loading…</td></tr></tbody></table></div>
+    <p class="note">Changes made before sign-in was added show as the GitHub account owner.</p>
+  </section>
+
   <section id="v-report" class="panel hidden">
-    <div class="hd"><h1>Reports<small>Attendance · active employees only</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="true">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button></div></div>
+    <div class="hd"><h1>Reports<small>Attendance · active employees only</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="true">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div></div>
     <div class="bar">
       <label>From<input type="date" id="rFrom"></label>
       <label>To<input type="date" id="rTo"></label>
@@ -363,7 +400,7 @@ tr.off td{opacity:.6}
   </section>
 
   <section id="v-prod" class="panel hidden">
-    <div class="hd"><h1>Reports<small>Productivity · daily totals per person</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="true">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button></div></div>
+    <div class="hd"><h1>Reports<small>Productivity · daily totals per person</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="true">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div></div>
     <div class="bar">
       <label>From<input type="date" id="pFrom"></label>
       <label>To<input type="date" id="pTo"></label>
@@ -397,7 +434,7 @@ tr.off td{opacity:.6}
 @media(max-width:900px){.cards{grid-template-columns:1fr}}
 </style>
     <div class="hd">
-      <h1>Reports<small>Staffing by agency · coverage and attendance</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="true">Staffing by agency</button></div>
+      <h1>Reports<small>Staffing by agency · coverage and attendance</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="true">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div>
       <select id="sPer" aria-label="Period"><option value="today">Today</option><option value="yday">Yesterday</option><option value="week">This week</option><option value="month">This month</option></select>
     </div>
     <div class="kpi"><small>Attendance rate</small><b id="sRate">—</b><span class="note" id="sRateN"></span></div>
@@ -481,11 +518,11 @@ let EMP={}, SCH={}, dayDoc={}, dayUnsub=null;
 const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?' ok':'');clearTimeout(show.t);if(ok)show.t=setTimeout(()=>m.className='msg hidden',4000)};
 
 // ---------- tabs
-const NAVOF={import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff'].includes(v))LASTREP=v;$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
+const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
+const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','roster','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -519,7 +556,7 @@ function renderGrid(){const days=[...Array(7)].map((_,i)=>addDays(gWeek,i)),q=$(
   const dis=canWrite?'':' disabled';
   $('#gBody').innerHTML=list.map(e=>{let a=0,l=0,x=0;mdocs.forEach(d=>{const v=(d.r||{})[e.k];if(!v||!v.s)return;if(v.s=='Absent'||v.s=='No Call')a++;if(v.s=='Late')l++;if(v.x)x++});
     const cells=days.map(d=>{const v=((gDocs[d]||{}).r||{})[e.k]||{};const c=S2C[v.s]||'';const on=v.x||v.n;
-      return `<td class="${d==today?'tday':''}"><div class="cc"><select class="${c?'s-'+c:''}" data-k="${esc(e.k)}" data-d="${d}" aria-label="${esc(e.name)} ${d}"${dis}><option value="">–</option>${CODES.map(k=>`<option${k==c?' selected':''}>${k}</option>`).join('')}</select><button class="ni${on?' on':''}" data-k="${esc(e.k)}" data-d="${d}" title="${esc(v.n||(v.x?'Excused':'Add note / excuse'))}">${noteSvg}${v.x?'<span class="ck">✓</span>':''}</button></div></td>`}).join('');
+      return `<td class="${d==today?'tday':''}"><div class="cc"><select class="${c?'s-'+c:''}" data-k="${esc(e.k)}" data-d="${d}" aria-label="${esc(e.name)} ${d}" title="${esc(stampTip(v))}"${dis}><option value="">–</option>${CODES.map(k=>`<option${k==c?' selected':''}>${k}</option>`).join('')}</select><button class="ni${on?' on':''}" data-k="${esc(e.k)}" data-d="${d}" title="${esc(v.n||(v.x?'Excused':'Add note / excuse'))}">${noteSvg}${v.x?'<span class="ck">✓</span>':''}</button></div></td>`}).join('');
     return `<tr><td class="nm">${esc(e.name)}</td>${cells}<td><span class="mc"><i class="a${a?'':' z'}">A ${a}</i><i class="l${l?'':' z'}">L ${l}</i><i class="x${x?'':' z'}">EX ${x}</i></span></td></tr>`}).join('')||'<tr><td class="nm dim" colspan="9">No one matches.</td></tr>'}
 function subGrid(){if(!db)return;gUnsub&&gUnsub();gDocs={};renderGrid();const end=addDays(gWeek,6),mo=gMonth();
   const from=[gWeek,mo+'-01'].sort()[0],to=[end,mo+'-31'].sort()[1];const t=setTimeout(()=>show('Still loading this week…'),10000);
@@ -561,10 +598,10 @@ const renderDaily=()=>{
   const dis=canWrite?'':' disabled';
   $('#dRows').innerHTML=list.map(e=>{const v=r[e.k]||{},a=sr[e.k]||{},p=pr[e.k];const off=OFFS.includes(v.s);const sp=schedFor(e.k,date);const b=p?(p.pb||0)+(p.hb||0):0;
     return `<tr data-k="${esc(e.k)}" class="${off?'off':''}"><td class="nm">${esc(e.name)}<small>${esc(e.agency||'')}${sp?' · starts '+esc(fmtMin(toMin(sp))):''}</small></td><td>${esc(e.shift)}</td>
-    <td><select class="st"${dis}><option value="">—</option>${STAT.map(s=>`<option${v.s==s?' selected':''}>${s}</option>`).join('')}</select></td>
+    <td><select class="st" title="${esc(stampTip(v))}"${dis}><option value="">—</option>${STAT.map(s=>`<option${v.s==s?' selected':''}>${s}</option>`).join('')}</select></td>
     <td><input type="checkbox" class="ex"${v.x?' checked':''}${dis} style="width:20px;height:20px;min-height:auto"></td>
     <td><input type="text" class="nt" value="${esc(v.n||'')}"${dis}></td>
-    <td><div class="stc"><input class="stn" value="${esc(a.st||'')}" inputmode="numeric" aria-label="Station for ${esc(e.name)}"${off||a.tr||!canWrite?' disabled':''}><button type="button" class="sx" title="Late start, station move or trainee"${dis}>⋯</button><em>${esc(stnText(a))}</em></div></td>
+    <td><div class="stc"><input class="stn" value="${esc(a.st||'')}" inputmode="numeric" aria-label="Station for ${esc(e.name)}"${off||a.tr||!canWrite?' disabled':''}><button type="button" class="sx" title="Late start, station move or trainee"${dis}>⋯</button><em title="${esc(stampTip(a))}">${esc(stnText(a))}</em></div></td>
     <td class="n">${b?'<b>'+fmt(b)+'</b>':''}</td><td class="n">${p&&p.m?(b/(p.m/60)).toFixed(1):''}</td></tr>`}).join('')||'<tr><td colspan="8" class="dim">No one matches.</td></tr>';
 };
 const saveRow=async tr=>{const k=tr.dataset.k,date=$('#dDate').value;const s=tr.querySelector('.st').value,x=tr.querySelector('.ex').checked,n=tr.querySelector('.nt').value.trim();
@@ -843,20 +880,110 @@ $('#seedBtn').onclick=async()=>{const b=$('#seedBtn');b.disabled=true;try{const 
   for(const [date,m] of Object.entries(d.prod||{})){const r={};for(const [k,a] of Object.entries(m)){const [pb,hb,pg,f,v,mn,fs,ls,st]=a;r[k]={pb,hb,pg,f,v,m:mn,fs:fs||'',ls:ls||'',st:st||''}}await db.doc('prod/'+date).set({date,r});tick();await wait()}
   $('#seedBox').classList.add('hidden');show('SharePoint data loaded.',true);subDay()}catch(e){show('Load stopped: '+e.message);b.disabled=false}};
 
+// ---------- ACCOUNTS (name + PIN), change stamps and change log
+const IDLE_MIN=30, SESS='arcwf.session';
+let USERS={},ME=null,usrReady=null;
+const ROLE={admin:'Admin',editor:'Editor',viewer:'View only'};
+const hashPin=async(k,pin)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('arcwf|'+k+'|'+pin));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const isAdmin=()=>!!(ME&&ME.role=='admin');
+function applyMe(){window.ARC_ACTOR=ME?ME.name:'';canWrite=!!(ME&&ME.role!='viewer');
+  $('#me').innerHTML=ME?`Signed in: <b>${esc(ME.name)}</b> · ${ROLE[ME.role]}<br><a href="#" id="meSwitch">Switch user</a>${isAdmin()?' · <a href="#" id="meUsers">Users</a>':''}`:'';
+  $('#meSwitch')&&($('#meSwitch').onclick=e=>{e.preventDefault();lock()});
+  $('#meUsers')&&($('#meUsers').onclick=e=>{e.preventDefault();openUsers()});
+  renderDaily();renderGrid();renderRoster()}
+function lock(msg){ME=null;lsSet(SESS,null);applyMe();showLock(msg)}
+function showLock(msg){const L=$('#lock');const list=Object.values(USERS).filter(u=>u.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+  const first=!list.length;
+  L.innerHTML=`<form id="lockF"><h2>◆ ARC Workforce</h2>${first?`<p><b>Set up the admin account.</b> This is you: you'll add everyone else from <i>Users</i> after signing in.</p>
+    <label>Your name<input name="n" required autocomplete="off" value="Danilo Fierro"></label>`:`<p>Who's using ARC Workforce?</p>
+    <label>Name<select name="u" required><option value="">Choose your name…</option>${list.map(u=>`<option value="${esc(u.k)}"${lsGet('arcwf.lastUser')==u.k?' selected':''}>${esc(u.name)}</option>`).join('')}</select></label>`}
+    <label>PIN<input name="p" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required autocomplete="off" placeholder="4–8 digits"></label>
+    ${first?'<label>Confirm PIN<input name="p2" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required autocomplete="off"></label>':''}
+    <p class="e" id="lockE"></p><button class="btn pri">${first?'Create admin account':'Sign in'}</button>
+    <p class="note">You'll be signed out after ${IDLE_MIN} minutes without activity.</p></form>`;
+  L.classList.remove('hidden');if(msg)$('#lockE').textContent=msg;
+  const f=$('#lockF');(f.u&&!f.u.value?f.u:f.p).focus();
+  f.onsubmit=async ev=>{ev.preventDefault();const e=$('#lockE');e.textContent='';
+    try{if(first){if(f.p.value!==f.p2.value)return e.textContent='The PINs don\'t match.';
+        const k='u'+Date.now().toString(36);const u={k,name:f.n.value.trim(),role:'admin',active:true,pin:await hashPin(k,f.p.value),created:new Date().toISOString()};
+        window.ARC_ACTOR=u.name;await db.doc('usr/'+k).set(u);USERS[k]=u;signIn(u);return}
+      const u=USERS[f.u.value];if(!u)return e.textContent='Choose your name.';
+      const tries=lsGet('arcwf.tries')||{};const tr=tries[u.k]||{n:0,until:0};if(tr.until>Date.now())return e.textContent='Too many wrong PINs. Try again in a minute.';
+      if(await hashPin(u.k,f.p.value)!==u.pin){tr.n++;if(tr.n>=5){tr.n=0;tr.until=Date.now()+60000}tries[u.k]=tr;lsSet('arcwf.tries',tries);f.p.value='';return e.textContent='Wrong PIN.'}
+      tries[u.k]={n:0,until:0};lsSet('arcwf.tries',tries);signIn(u)}catch(err){e.textContent='Could not sign in: '+err.message}}}
+function signIn(u){ME=u;lsSet(SESS,{k:u.k,last:Date.now()});lsSet('arcwf.lastUser',u.k);$('#lock').classList.add('hidden');$('#lock').innerHTML='';applyMe();show('Signed in as '+u.name,true)}
+let lastPing=0;['pointerdown','keydown','scroll'].forEach(t=>addEventListener(t,()=>{if(!ME||Date.now()-lastPing<20000)return;lastPing=Date.now();lsSet(SESS,{k:ME.k,last:lastPing})},{passive:true,capture:true}));
+setInterval(()=>{if(!ME)return;const s=lsGet(SESS);if(!s||s.k!==ME.k||Date.now()-s.last>IDLE_MIN*60000)lock('Signed out after '+IDLE_MIN+' minutes without activity.')},30000);
+function startAccounts(){return new Promise(res=>{let first=true;
+  db.collection('usr').onSnapshot(s=>{USERS={};s.docs.forEach(d=>USERS[d.id]=d.data());
+    if(ME){const u=USERS[ME.k];if(!u||u.active===false)lock('Your account was turned off.');else if(u.role!==ME.role||u.pin!==ME.pin){ME=u;applyMe()}}
+    if($('#uDlgU')&&$('#uDlgU').open)renderUsers();
+    if(first){first=false;const s=lsGet(SESS);const u=s&&USERS[s.k];if(u&&u.active!==false&&Date.now()-s.last<IDLE_MIN*60000)signIn(u);else showLock();res()}},
+  e=>{show('Could not load user accounts: '+e.message);res()})})}
+
+// Users admin
+function openUsers(){renderUsers();$('#uDlgU').showModal()}
+function renderUsers(){const list=Object.values(USERS).sort((a,b)=>(a.active===false)-(b.active===false)||a.name.localeCompare(b.name));
+  $('#uList').innerHTML=list.map(u=>`<tr data-k="${esc(u.k)}"${u.active===false?' class="off"':''}><td><b>${esc(u.name)}</b></td>
+    <td><select class="ur"${u.k==ME.k?' disabled title="You can\'t change your own role"':''}>${Object.entries(ROLE).map(([r,t])=>`<option value="${r}"${u.role==r?' selected':''}>${t}</option>`).join('')}</select></td>
+    <td><input class="up" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN" style="width:110px"> <button type="button" class="btn upb">Set PIN</button></td>
+    <td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="ua"${u.active!==false?' checked':''}${u.k==ME.k?' disabled':''}> Active</label></td></tr>`).join('')}
+async function saveUser(k,patch,okMsg){try{await db.doc('usr/'+k).update(patch);show(okMsg,true)}catch(e){show('Could not save: '+e.message)}}
+document.addEventListener('change',e=>{const tr=e.target.closest('#uList tr[data-k]');if(!tr)return;const k=tr.dataset.k,u=USERS[k];
+  if(e.target.classList.contains('ur'))saveUser(k,{role:e.target.value},u.name+' is now '+ROLE[e.target.value]);
+  if(e.target.classList.contains('ua'))saveUser(k,{active:e.target.checked},u.name+(e.target.checked?' turned on':' turned off'))});
+document.addEventListener('click',async e=>{const b=e.target.closest('#uList .upb');if(!b)return;const tr=b.closest('tr'),k=tr.dataset.k,p=tr.querySelector('.up').value.trim();
+  if(!/^\d{4,8}$/.test(p))return show('PINs are 4 to 8 digits.');await saveUser(k,{pin:await hashPin(k,p)},'PIN set for '+USERS[k].name);tr.querySelector('.up').value=''});
+$('#uAddF').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target;const name=f.n.value.trim(),p=f.p.value.trim();
+  if(!/^\d{4,8}$/.test(p))return show('PINs are 4 to 8 digits.');if(Object.values(USERS).some(u=>u.name.toLowerCase()==name.toLowerCase()))return show(name+' already has an account.');
+  const k='u'+Date.now().toString(36);try{await db.doc('usr/'+k).set({k,name,role:f.r.value,active:true,pin:await hashPin(k,p),created:new Date().toISOString()});f.reset();show('Added '+name+'. Give them their PIN.',true)}catch(e){show('Could not add: '+e.message)}});
+
+// What each save says in the change log
+const strip=v=>{if(!v||typeof v!='object')return v||null;const o={...v};delete o.b;delete o.t;return o};
+window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
+  if(col=='att'||col=='stn'){const B=(b&&b.r)||{},A=(a&&a.r)||{},ch=[];
+    for(const k of new Set([...Object.keys(B),...Object.keys(A)])){const x=strip(B[k]),y=strip(A[k]);if(JSON.stringify(x)===JSON.stringify(y))continue;
+      if(col=='att')ch.push(nm(k)+': '+(x&&x.s||'—')+' → '+(y?(y.s||'—')+(y.x&&!(x&&x.x)?' (excused)':'')+(!y.x&&x&&x.x?' (not excused)':'')+(y.n&&(!x||x.n!==y.n)?' · note "'+y.n.slice(0,60)+'"':''):'cleared'));
+      else ch.push(nm(k)+': station '+(x&&(x.st||x.tr&&'trainee')||'—')+' → '+(y?(y.tr?'training with '+nm(y.tr):(y.st||'—')+(y.fr?' from '+y.fr:'')+(y.st2?', moved to '+y.st2+' at '+y.at:'')):'cleared'))}
+    if(!ch.length)return null;return (col=='att'?'Attendance ':'Stations ')+fmtD(id)+': '+ch.slice(0,8).join('; ')+(ch.length>8?' … +'+(ch.length-8)+' more':'')}
+  if(col=='emp'){if(!b)return 'Roster: added '+(a&&a.name);if(!a)return 'Roster: removed '+b.name;
+    const f=Object.keys({...b,...a}).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>k+' '+(b[k]??'—')+' → '+(a[k]??'—'));return 'Roster: '+a.name+(f.length?' · '+f.join(', '):'')}
+  if(col=='usr'){if(!b)return 'Users: added '+a.name+' ('+ROLE[a.role]+')';const f=[];if(a.role!==b.role)f.push('role '+ROLE[b.role]+' → '+ROLE[a.role]);if(a.pin!==b.pin)f.push('PIN changed');if(a.active!==b.active)f.push(a.active===false?'turned off':'turned on');return 'Users: '+a.name+(f.length?' · '+f.join(', '):'')}
+  if(col=='sched'){const s=a||b;return 'Schedule: '+nm(s.emp)+' '+s.day+' '+((b&&b.start)||'—')+' → '+((a&&a.start)||'—')}
+  if(col=='prod')return 'Production '+fmtD(id)+' recalculated';
+  if(col=='trc')return 'Scan trace '+fmtD(id)+' saved ('+fmt(((a&&a.rows)||[]).length)+' books)';
+  return null};
+const stampTip=v=>v&&v.b?'Changed by '+v.b+' · '+new Date(v.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+
+// Change log (Reports → Change log)
+let LOG=[],LOGPAGE=0;
+async function loadLog(more){try{$('#lMore').disabled=true;if(!more){LOG=[];LOGPAGE=0}LOGPAGE++;const c=await window.arcCommits(LOGPAGE);
+    LOG=LOG.concat(c.map(x=>{const m=x.msg.match(/^\[([^\]]+)\]\s*([\s\S]*)$/);return {at:x.at,who:m?m[1]:(/^Production load|daily/i.test(x.msg)?'Daily production pull':x.author+' (GitHub)'),what:(m?m[2]:x.msg).split('\n')[0]}}));
+    renderLog();$('#lMore').disabled=c.length<100}catch(e){show(e.message)}}
+function renderLog(){const q=$('#lQ').value.trim().toLowerCase(),w=$('#lWho').value;const whos=[...new Set(LOG.map(x=>x.who))].sort();
+  $('#lWho').innerHTML='<option value="">Everyone</option>'+whos.map(x=>`<option${x==w?' selected':''}>${esc(x)}</option>`).join('');
+  const rows=LOG.filter(x=>(!w||x.who==w)&&(!q||(x.who+' '+x.what).toLowerCase().includes(q)));
+  $('#lRows').innerHTML=rows.map(x=>`<tr><td style="white-space:nowrap">${esc(new Date(x.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</td><td style="white-space:nowrap"><b>${esc(x.who)}</b></td><td>${esc(x.what)}</td></tr>`).join('')||'<tr><td colspan="3" class="dim">No changes match.</td></tr>';
+  $('#lCount').textContent=rows.length+' of '+LOG.length+' changes loaded'}
+$('#lQ').oninput=renderLog;$('#lWho').onchange=renderLog;$('#lMore').onclick=()=>loadLog(true);$('#lRefresh').onclick=()=>loadLog(false);
+$('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_sheet([['When','Who','What'],...LOG.map(x=>[new Date(x.at).toLocaleString(),x.who,x.what])]);ws['!cols']=[{wch:20},{wch:22},{wch:120}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Change log');
+  save('ARC change log '+today+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+
 // ---------- boot
 (async()=>{
   const t=setTimeout(()=>show('Waiting for the app data… if this stays, reload the page.'),10000);
   [db,user,downloads]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('downloads')]);
   if(!downloads)$$('.dl').forEach(b=>b.classList.add('hidden'));
   if(!db){clearTimeout(t);return show('Sign in to Claude to use the attendance app.')}
-  isOwner=!!(await user?.isOwner());const cw=await user?.can('data.write');canWrite=cw===null||cw===undefined?true:!!cw;
-  if(!canWrite)$('#who').textContent='View only · ask the owner for Contributor access to make changes';
+  isOwner=true;canWrite=false;await startAccounts();
   db.collection('emp').onSnapshot(s=>{clearTimeout(t);EMP={};s.docs.forEach(d=>EMP[d.id]=d.data());
     if(!s.docs.length&&!s.metadata.fromCache&&isOwner)$('#seedBox').classList.remove('hidden');
     renderRoster();renderDaily();renderGrid()},e=>show('Roster unavailable: '+e.message));
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','roster','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>
