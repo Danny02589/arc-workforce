@@ -179,8 +179,7 @@ function render(){
     for(const st of [a.st,a.st2].filter(Boolean)){(names[st]=names[st]||[]).push({n:e.name.split(' ')[0]+' '+(e.name.split(' ').slice(-1)[0]||'').slice(0,1)+'.',on:(e.shift=='2nd')==(nowMin>=870)})}}
   const list=Object.values(by).sort((a,b)=>+a.st-+b.st);$('#tiles').style.setProperty('--cols',Math.max(4,Math.ceil(Math.sqrt(list.length*1.9))));
   $('#tiles').innerHTML=list.length?list.map(o=>{const pj=Object.keys(o.pj).sort((a,b)=>o.pj[b]-o.pj[a])[0];const nm=(names[o.st]||[]).sort((a,b)=>b.on-a.on).map(x=>x.n).join(' / ');
-    return `<div class="t ${pj}${o.h?'':' idle'}"><div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${pj=='H'?'HUBBLE':'PRESS'}</span></div><div class="nm">${esc(nm)}</div>
-    <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`}).join('')
+    return `<div class="t ${pj}${o.h?'':' idle'}"><div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${pj=='H'?'HUBBLE':'PRESS'}</span></div>    <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`}).join('')
     :`<div class="empty">${TRC?'No scans yet today.':'No scan numbers for today yet. The first update comes in at 8 AM.'}</div>`;
   // hourly bars from 5 AM to the last hour with data
   const hb={};for(const r of rows){const h=Math.floor(r[2]/60);hb[h]=(hb[h]||0)+1}
