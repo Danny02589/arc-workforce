@@ -14,17 +14,18 @@
   function addDay(d,n){const [y,m,dd]=d.split('-').map(Number);const t=new Date(Date.UTC(y,m-1,dd+n));return t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate())}
 
   // Scan time → {d: work date, m: minutes since that date's midnight (can exceed 1440)}
+  // Every trace format (API ISO, CSV/Excel export text, Excel serial) is in UTC; convert to Central.
+  function utc(y,mo,d,h,mi){const c=central(Date.UTC(y,mo-1,d,h,mi));return work(c.d,c.m)}
   function when(v){
     if(v==null||v==='')return null;
-    if(typeof v==='number'){ // Excel serial, already Central wall clock
-      const ms=Math.round((v-25569)*864e5);const t=new Date(ms);return work(t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate()),t.getUTCHours()*60+t.getUTCMinutes())}
-    const s=String(v).trim();
-    let m=s.match(/^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?(Z|[+-]\d\d:?\d\d)?$/);
-    if(m){const iso=m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':'+(m[6]||'00')+(m[7]||'Z');const c=central(Date.parse(iso));return work(c.d,c.m)} // API times are UTC
-    m=s.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4}),?\s+(\d{1,2}):(\d\d)(?::\d\d)?\s*([AaPp][Mm])$/); // "November 16, 2026, 1:58 PM" (export, Central)
-    if(m&&MONTHS[m[1].toLowerCase()]){let h=+m[4]%12;if(/p/i.test(m[6]))h+=12;return work(m[3]+'-'+pad(MONTHS[m[1].toLowerCase()])+'-'+pad(m[2]),h*60+ +m[5])}
-    m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d\d)(?::\d\d)?\s*([AaPp][Mm])?$/);
-    if(m){let h=+m[4];if(m[6]){h%=12;if(/p/i.test(m[6]))h+=12}return work(m[3]+'-'+pad(m[1])+'-'+pad(m[2]),h*60+ +m[5])}
+    if(typeof v==='number'){const c=central(Math.round((v-25569)*864e5));return work(c.d,c.m)}
+    const s=String(v).trim();let m;
+    if((m=s.match(/^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:?\d\d)?$/))){
+      if(m[6]&&m[6]!='Z'){const c=central(Date.parse(s.replace(' ','T')));return work(c.d,c.m)}return utc(+m[1],+m[2],+m[3],+m[4],+m[5])}
+    if((m=s.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4}),?\s+(\d{1,2}):(\d\d)(?::\d\d)?\s*([AaPp][Mm])$/))&&MONTHS[m[1].toLowerCase()]){
+      let h=+m[4]%12;if(/p/i.test(m[6]))h+=12;return utc(+m[3],MONTHS[m[1].toLowerCase()],+m[2],h,+m[5])}
+    if((m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d\d)(?::\d\d)?\s*([AaPp][Mm])?$/))){
+      let h=+m[4];if(m[6]){h%=12;if(/p/i.test(m[6]))h+=12}return utc(+m[3],+m[1],+m[2],h,+m[5])}
     return null}
   function work(d,min){return min<DAY_START?{d:addDay(d,-1),m:min+1440}:{d,m:min}}
 
