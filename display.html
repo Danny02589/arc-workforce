@@ -184,6 +184,8 @@ h1 .fig{display:inline-block;height:6vmin;vertical-align:middle;margin-right:1vm
 @keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-10%)}}
 .walker{position:absolute;bottom:0;height:9vmin;animation:walk 60s linear infinite}
 @keyframes walk{from{left:100%}to{left:-10vmin}}
+.walker.rev{animation-name:walkR;transform:scaleX(-1)}
+@keyframes walkR{from{left:-10vmin}to{left:100%}}
 .chart{position:relative;overflow:hidden}
 .empty .fig{height:22vmin;margin:0 auto 2vmin}
 #party{position:fixed;inset:0;pointer-events:none;z-index:4;display:grid;place-items:center}
@@ -295,7 +297,7 @@ function render(){
   const hb={};for(const r of rows){const h=Math.floor(r[2]/60);if(h<endH)hb[h]=(hb[h]||0)+1}
   const hs=Object.keys(hb).map(Number);const h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
   $('#chLb').textContent='Books per hour'+(CFG.shift?' · '+CFG.shift+' shift':'');
-  const WALK=SCREEN=='2'?'p_briefcase':'p_ladder';if(!$('.walker')&&IMG[WALK])$('.chart').insertAdjacentHTML('beforeend',fig(WALK,'walker'));
+  const WALK=SCREEN=='2'?'p_briefcase':'p_ladder';if(!$('.walker')&&IMG[WALK])$('.chart').insertAdjacentHTML('beforeend',fig(WALK,SCREEN=='2'?'walker rev':'walker'));
   const lastH=hb[endH-1]||0,prevBest=Math.max(0,...Object.entries(hb).filter(([h])=>+h<endH-1).map(([,v])=>v));
   if(pulled&&lastH>0&&lastH>prevBest&&Object.keys(hb).length>1&&lastParty!==day+endH+SCREEN){lastParty=day+endH+SCREEN;party('Best hour of the day! '+fmt(lastH)+' books, '+hl)}
   const champ=[...list].sort((a,b)=>b.h-a.h)[0];
