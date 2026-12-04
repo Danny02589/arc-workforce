@@ -106,6 +106,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       const r=await fetch('https://api.github.com/repos/'+c.owner+'/'+c.repo,{headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});
       if(!r.ok){d.remove();return connectScreen('That key could not open '+c.owner+'/'+c.repo+' ('+r.status+').')}
       try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(e){}location.reload()}}
+  const assets={};window.arcAsset=name=>assets[name]||(assets[name]=api('contents/data/art/'+name+'?ref='+cfg.branch,{headers:{Accept:'application/vnd.github.raw'}}).then(r=>r.ok?r.blob():Promise.reject(err('unavailable','Image '+name+' not found'))).then(b=>URL.createObjectURL(b)));
   window.arcCommits=async(page=1,path)=>{const r=await api('commits?per_page=100&page='+page+(path?'&path='+encodeURIComponent(path):''));if(!r.ok)throw err('unavailable','GitHub history failed ('+r.status+')');return (await r.json()).map(c=>({sha:c.sha,msg:c.commit.message,at:c.commit.author.date,author:c.commit.author.name}))};
   window.arcDisconnect=()=>{try{localStorage.removeItem(CFG_KEY)}catch(e){}location.reload()};
   const ready=cfg&&cfg.token?Promise.resolve(true):new Promise(()=>{document.addEventListener('DOMContentLoaded',()=>connectScreen())});

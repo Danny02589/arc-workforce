@@ -1,19 +1,19 @@
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--card:#131d30;--ink:#eef3f9;--mut:#8fa0b6;--line:#22314a;--g:#2BBF9F;--r:#ff6b7d;--b:#5b9bff;--h:#b18cff;--y:#ffc857}
+:root{color-scheme:dark;--bg:#0c1f12;--card:#14301dee;--ink:#f1f8cf;--mut:#9dbb86;--line:#2a5233;--g:#d6f25e;--r:#ff8b7b;--b:#8fcf55;--h:#4fc3a1;--y:#e9f7a0;--glow:0 0 1.2vmin #d6f25e66}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.25 "Open Sans",system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 0%,#17391f 0%,var(--bg) 70%);color:var(--ink);font:16px/1.25 "Open Sans",system-ui,sans-serif;overflow:hidden}
 .wrap{display:grid;grid-template-rows:auto auto 1fr auto;height:100vh;padding:2vmin;gap:1.6vmin}
 header{display:flex;align-items:center;gap:2vmin;flex-wrap:wrap}
 header h1{margin:0;font-size:4.2vmin;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
 header .tag{background:var(--b);color:#fff;font-weight:800;font-size:2.4vmin;padding:.5vmin 1.4vmin;border-radius:99px;white-space:nowrap}
-header .tag.s2{background:var(--h)}header .tag.v{background:var(--g);color:#06231c}
+header .tag{color:#0c1f12}header .tag.s2{background:var(--h)}header .tag.v{background:var(--g);color:#0c1f12}
 header .upd{margin-left:auto;color:var(--mut);font-size:1.9vmin;text-align:right}
 header .upd b{color:var(--ink)}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(18vmin,1fr));gap:1.4vmin}
 .kpi div{background:var(--card);border-radius:1.6vmin;padding:1.4vmin 1.8vmin}
 .kpi b{display:block;font-size:6.4vmin;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
 .kpi span{color:var(--mut);font-size:1.6vmin;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.kpi .hr b{color:var(--g)}.kpi .qc b{color:var(--r)}
+.kpi .hr b{color:var(--g);text-shadow:var(--glow)}.kpi b{color:var(--ink)}.kpi .qc b{color:var(--r)}
 .main{min-height:0;overflow:hidden}
 .tiles{display:grid;grid-template-columns:repeat(var(--cols,4),1fr);grid-template-rows:repeat(var(--rows,4),1fr);gap:1.2vmin;height:100%}
 .t{background:var(--card);border-radius:1.6vmin;padding:1vmin 1.6vmin;border-top:.7vmin solid var(--b);display:grid;align-content:center;gap:.4vmin;overflow:hidden}
@@ -24,7 +24,7 @@ header .upd b{color:var(--ink)}
 .t .n{display:grid;grid-template-columns:repeat(3,1fr);gap:.6vmin}
 .t .n b{display:block;font-size:var(--fn,4.2vmin);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
 .t .n span{font-size:1.4vmin;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
-.t .n .hr b{color:var(--g)}.t .n .qc b{color:var(--mut)}.t .n .qc.bad b{color:var(--r)}
+.t .n .hr b{color:var(--g);text-shadow:var(--glow)}.t .n .qc b{color:var(--mut)}.t .n .qc.bad b{color:var(--r)}
 .t.idle{opacity:.45}
 .rank{display:grid;grid-template-columns:repeat(var(--cols,1),1fr);grid-template-rows:repeat(var(--rows,10),1fr);grid-auto-flow:column;gap:1vmin 2vmin;height:100%}
 .r{display:grid;grid-template-columns:var(--stw,11vmin) 1fr auto;align-items:center;gap:1.4vmin;background:var(--card);border-radius:1.2vmin;padding:0 1.6vmin;overflow:hidden}
@@ -41,7 +41,7 @@ header .upd b{color:var(--ink)}
 .chart .lb{color:var(--mut);font-size:1.5vmin;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
 .bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.6vmin;height:11vmin;align-items:end}
 .bar{display:grid;grid-template-rows:auto 1fr auto;height:100%;text-align:center;font-size:1.4vmin;color:var(--mut)}
-.bar i{display:block;background:var(--b);border-radius:.5vmin .5vmin 0 0;align-self:end}
+.bar i{display:block;background:#4c8a3c;border-radius:.5vmin .5vmin 0 0;align-self:end}
 .bar.last i{background:var(--g)}.bar em{font-style:normal;color:var(--ink);font-weight:700}
 .empty{display:grid;place-items:center;height:100%;color:var(--mut);font-size:3vmin;text-align:center;padding:0 4vmin}
 .msg{position:fixed;left:2vmin;bottom:2vmin;background:#3b2f10;color:var(--y);padding:1vmin 1.6vmin;border-radius:1vmin;font-weight:600}
@@ -55,35 +55,37 @@ body.mv #gear,#gear:focus-visible{opacity:1}
 #set .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 #set .seg label{flex:1;text-align:center;padding:12px 6px;cursor:pointer;font-weight:700;position:relative}
 #set .seg input{position:absolute;opacity:0}
-#set .seg label:has(input:checked){background:var(--b);color:#fff}
+#set .seg label:has(input:checked){background:var(--b);color:#0c1f12}
 #set .seg label:has(input:focus-visible){outline:3px solid var(--y);outline-offset:-3px}
-#set button{background:var(--b);color:#fff;border:0;border-radius:10px;padding:12px;font-weight:800;font-size:18px;cursor:pointer}
+#set button{background:var(--b);color:#0c1f12;border:0;border-radius:10px;padding:12px;font-weight:800;font-size:18px;cursor:pointer}
 #set p{margin:0;color:var(--mut);font-size:14px}
-/* Booklings: our own little book mascots */
-.bk{display:inline-block;vertical-align:middle}
-.bk svg{display:block;width:100%;height:100%}
-.t{position:relative}.t .bk{position:absolute;right:1vmin;top:1vmin;width:var(--bk,6vmin);height:var(--bk,6vmin)}
-.r .st{position:relative}.r .bk{width:var(--bkr,5vmin);height:var(--bkr,5vmin);margin-left:1vmin}
-.r{grid-template-columns:var(--stw,11vmin) var(--bkr,5vmin) 1fr calc(var(--fr,3.6vmin)*3.2)}
-.r .bk{margin-left:0}
+/* Smiski figures (Danny's images, kept in the private data repo) */
+.bgart{position:fixed;inset:0;z-index:-1;pointer-events:none;background-size:46vmin auto;opacity:.1}
+.deco{position:fixed;z-index:-1;pointer-events:none;opacity:.3;height:18vmin}
+.fig{display:block;object-fit:contain;filter:drop-shadow(0 0 .8vmin #d6f25e55)}
+.t{position:relative}.t .fig{position:absolute;right:.8vmin;top:.8vmin;height:var(--bk,9vmin);max-width:38%}
+.t .fig.peek{background:#f1f8cf;border-radius:1vmin;padding:.3vmin}
+.r .fig{height:var(--bkr,5vmin);max-width:100%;margin:auto}
+.r .fig.peek{background:#f1f8cf;border-radius:.8vmin;padding:.2vmin}
+.r{grid-template-columns:var(--stw,11vmin) var(--bkr,5vmin) 1fr calc(var(--fr,3.6vmin)*2.3)}
+.r .v em{white-space:nowrap}
+h1 .fig{display:inline-block;height:6vmin;vertical-align:middle;margin-right:1vmin}
 .hop{animation:hop 1.6s ease-in-out infinite}
-@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}
-.zz{animation:zz 3s ease-in-out infinite;transform-origin:bottom}
-@keyframes zz{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
-.walker{position:absolute;bottom:.4vmin;width:5vmin;height:5vmin;animation:walk 40s linear infinite}
-@keyframes walk{from{left:-6vmin}to{left:100%}}
-.walker svg{animation:hop .6s ease-in-out infinite}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-10%)}}
+.walker{position:absolute;bottom:0;height:9vmin;animation:walk 60s linear infinite}
+@keyframes walk{from{left:-10vmin}to{left:100%}}
 .chart{position:relative;overflow:hidden}
+.empty .fig{height:22vmin;margin:0 auto 2vmin}
 #party{position:fixed;inset:0;pointer-events:none;z-index:4;display:grid;place-items:center}
-#party .ban{background:var(--card);border:3px solid var(--y);border-radius:2vmin;padding:2vmin 4vmin;font-size:4vmin;font-weight:800;text-align:center;box-shadow:0 2vmin 6vmin #000a;animation:pop 6s ease forwards;display:flex;align-items:center;gap:2vmin}
-#party .ban .bk{width:12vmin;height:12vmin}
+#party .ban{background:#14301d;border:3px solid var(--y);border-radius:2vmin;padding:2vmin 4vmin;font-size:4vmin;font-weight:800;text-align:center;box-shadow:0 2vmin 6vmin #000a;animation:pop 6s ease forwards;display:flex;align-items:center;gap:2vmin}
+#party .ban .fig{height:16vmin}
 @keyframes pop{0%{transform:scale(.6);opacity:0}8%{transform:scale(1.05);opacity:1}12%{transform:scale(1)}85%{opacity:1}100%{opacity:0;transform:scale(.95)}}
 .conf{position:fixed;top:-3vmin;width:1.4vmin;height:2.2vmin;border-radius:.3vmin;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-@media (prefers-reduced-motion:reduce){.hop,.zz,.walker,.walker svg,.conf{animation:none!important}.walker{display:none}}
+@media (prefers-reduced-motion:reduce){.hop,.walker,.conf{animation:none!important}.walker{display:none}}
 </style>
 <div class="wrap">
-  <header><h1>◆ Scanning floor</h1><span class="tag" id="tShift"></span><span class="tag v" id="tView"></span><span class="upd" id="upd"></span></header>
+  <div class="bgart" id="bgart"></div><header><h1><span id="hfig"></span>Scanning floor</h1><span class="tag" id="tShift"></span><span class="tag v" id="tView"></span><span class="upd" id="upd"></span></header>
   <div class="kpi" id="kpi"></div>
   <div class="main" id="main"></div>
   <div class="chart"><span class="lb" id="chLb">Books per hour</span><div class="bars" id="bars"></div></div>
@@ -112,6 +114,17 @@ const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
 let day=U.get('date')||ymd(new Date());
 let TRC=null,unsub=null;
 const db=await claude.use('db');
+// ---- Smiski figures
+const IMG={};const FIGS=['p_thumbs','p_sit','p_peek','p_laptop','p_ladder','p_carry','s_sleep','s_meditate','s_hula','s_sweater','s_laptop','s_pour','s_sad','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_pencil','s_head','s_foot','sheet'];
+await Promise.all(FIGS.map(n=>window.arcAsset(n+'.png').then(u=>IMG[n]=u).catch(()=>{})));
+const fig=(n,c)=>IMG[n]?`<img class="fig ${c||''}" src="${IMG[n]}" alt="">`:'';
+if(IMG.sheet)$('#bgart').style.backgroundImage=`url(${IMG.sheet})`;
+$('#hfig').innerHTML=fig('p_laptop');
+// a few figures scattered in the background, changing each hour
+function scatter(seed){document.querySelectorAll('.deco').forEach(e=>e.remove());const pool=FIGS.filter(n=>n.startsWith('s_'));let r=seed;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
+  [[2,30],[90,45],[4,70],[88,82],[46,92]].forEach(([x,y])=>{const n=pool[Math.floor(rnd()*pool.length)];if(!IMG[n])return;const im=document.createElement('img');im.className='deco';im.src=IMG[n];im.style.left=x+'vw';im.style.top=y+'vh';im.style.transform=`translate(-50%,-50%) rotate(${Math.round(rnd()*30-15)}deg)`;document.body.appendChild(im)})}
+scatter(new Date().getHours()+1);
+const CHEER=['s_hula','s_sweater','s_laptop','s_pencil'];
 const msg=t=>{const m=$('#msg');m.hidden=!t;m.textContent=t||''};
 function sub(){unsub&&unsub();TRC=null;unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));render()}
 sub();
@@ -125,22 +138,10 @@ $('#setF').onsubmit=e=>{e.preventDefault();saveCfg();$('#set').hidden=true};
 if(!saved&&!U.has('view'))setTimeout(openSet,800);
 
 
-// ---- Booklings (original mascot: a little book with a face and feet)
-const BCOL=['#5b9bff','#2BBF9F','#ffc857','#ff8fa3','#b18cff','#7fd4ff'];
-function bookling(mood,col){col=col||BCOL[0];
-  const eyes=mood=='sleep'?'<path d="M21 27q3 2 6 0M37 27q3 2 6 0" stroke="#1b2333" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
-    :mood=='star'?'<path d="M24 23l1.3 2.6 2.8.4-2 2 .5 2.8-2.6-1.3-2.6 1.3.5-2.8-2-2 2.8-.4zM40 23l1.3 2.6 2.8.4-2 2 .5 2.8-2.6-1.3-2.6 1.3.5-2.8-2-2 2.8-.4z" fill="#1b2333"/>'
-    :'<circle cx="24" cy="27" r="2.6" fill="#1b2333"/><circle cx="40" cy="27" r="2.6" fill="#1b2333"/>';
-  const mouth=mood=='sleep'?'<circle cx="32" cy="36" r="1.6" fill="#1b2333"/>':mood=='oops'?'<path d="M27 37q5-4 10 0" stroke="#1b2333" stroke-width="2.2" fill="none" stroke-linecap="round"/>':'<path d="M26 34q6 6 12 0" stroke="#1b2333" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
-  const extra=mood=='star'?'<path d="M22 6l4 5 6-7 6 7 4-5v8H22z" fill="#ffc857" stroke="#1b2333" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 30l-6-8M56 30l6-8" stroke="'+col+'" stroke-width="4" stroke-linecap="round"/>'
-    :mood=='sleep'?'<text x="50" y="14" font-size="12" font-weight="800" fill="#8fa0b6" font-family="system-ui">z</text><text x="56" y="6" font-size="8" font-weight="800" fill="#8fa0b6" font-family="system-ui">z</text>'
-    :mood=='oops'?'<path d="M50 14q3 5 0 8q-3-3 0-8z" fill="#7fd4ff"/>':'<path d="M8 32l-5 4M56 32l5 4" stroke="'+col+'" stroke-width="4" stroke-linecap="round"/>';
-  return `<span class="bk"><svg viewBox="0 0 64 64" aria-hidden="true">${extra}<rect x="12" y="13" width="40" height="38" rx="6" fill="${col}" stroke="#1b2333" stroke-width="2"/><rect x="12" y="13" width="7" height="38" rx="3" fill="#1b2333" opacity=".25"/><path d="M47 17v30" stroke="#fff" stroke-width="2" opacity=".55"/><circle cx="20" cy="34" r="2.5" fill="#fff" opacity=".35"/><circle cx="44" cy="34" r="2.5" fill="#fff" opacity=".35"/>${eyes}${mouth}<path d="M24 51v6M40 51v6" stroke="#1b2333" stroke-width="3" stroke-linecap="round"/></svg></span>`}
-const colOf=st=>BCOL[(+st||0)%BCOL.length];
 let lastParty=null;
 function party(text,st){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const P=$('#party');
-  P.innerHTML=`<div class="ban">${bookling('star',colOf(st))}<span>${esc(text)}</span></div>`;
-  for(let i=0;i<70;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=BCOL[i%BCOL.length];c.style.animationDuration=(3+Math.random()*3)+'s';c.style.animationDelay=Math.random()*1.5+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),8000)}
+  P.innerHTML=`<div class="ban">${fig('p_carry')}<span>${esc(text)}</span></div>`;
+  for(let i=0;i<70;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=['#d6f25e','#8fcf55','#f1f8cf','#4fc3a1'][i%4];c.style.animationDuration=(3+Math.random()*3)+'s';c.style.animationDelay=Math.random()*1.5+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),8000)}
   setTimeout(()=>P.innerHTML='',6500)}
 function fit(n,el,ratio){const W=el.clientWidth||1,H=el.clientHeight||1;let best={c:1,r:n,s:0,h:H/n};
   for(let c=1;c<=Math.max(1,n);c++){const r=Math.ceil(n/c);const w=W/c,h=H/r;const s=Math.min(w/ratio,h);if(s>best.s)best={c,r,s,w,h}}return best}
@@ -163,17 +164,17 @@ function render(){
     :[[fmt(tot),'Books today'],[fmt(lh),'Last hour · '+hl,'hr'],[fmt(qc),'QC errors today','qc'],...(CFG.project?[]:[[fmt(P_),'Press'],[fmt(tot-P_),'Hubble']])])
     .map(([b,s,c])=>`<div class="${c||''}"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
   const M=$('#main');
-  if(!list.length){M.innerHTML=`<div class="empty">${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 8 AM.'}</div>`}
+  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 8 AM.'}</div></div>`}
   else if(CFG.view=='hour'){list.sort((a,b)=>b.h-a.h||+a.st-+b.st);const mx=Math.max(1,...list.map(o=>o.h));
     const f=fit(list.length,M,7);const hgt=f.h;
-    M.innerHTML=`<div class="rank" style="--cols:${f.c};--rows:${f.r};--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(54,Math.min(hgt*1.15,140)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px">${list.map(o=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${esc(o.st)}<small>${o.p=='H'?'HUBBLE':'PRESS'}</small></span><span>${!o.h?'<span class="zz">'+bookling('sleep','#56657c')+'</span>':list.indexOf(o)==0?'<span class="hop">'+bookling('star',colOf(o.st))+'</span>':list.indexOf(o)<3?bookling('happy',colOf(o.st)):''}</span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC · ':''}${fmt(o.n)} today</em></span></div>`).join('')}</div>`}
+    M.innerHTML=`<div class="rank" style="--cols:${f.c};--rows:${f.r};--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px">${list.map(o=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${esc(o.st)}<small>${o.p=='H'?'HUBBLE':'PRESS'}</small></span><span>${!o.h?fig('s_sleep'):list.indexOf(o)==0?fig('p_thumbs','hop'):o.fh?fig('p_peek','peek'):list.indexOf(o)<3?fig(CHEER[list.indexOf(o)]):''}</span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC · ':''}${fmt(o.n)} today</em></span></div>`).join('')}</div>`}
   else{list.sort((a,b)=>+a.st-+b.st);const f=fit(list.length,M,1.55);const s=f.s;const top=[...list].sort((a,b)=>b.h-a.h)[0];
-    M.innerHTML=`<div class="tiles" style="--cols:${f.c};--rows:${f.r};--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,110)))}px">${list.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?'<span class="hop">'+bookling('star',colOf(o.st))+'</span>':!o.h?'<span class="zz">'+bookling('sleep','#56657c')+'</span>':o.fh?bookling('oops',colOf(o.st)):''}<div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${o.p=='H'?'HUBBLE':'PRESS'}</span></div>
+    M.innerHTML=`<div class="tiles" style="--cols:${f.c};--rows:${f.r};--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,120)))}px">${list.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('s_sleep'):o.fh?fig('p_peek','peek'):''}<div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${o.p=='H'?'HUBBLE':'PRESS'}</span></div>
       <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`).join('')}</div>`}
   const hb={};for(const r of rows){const h=Math.floor(r[2]/60);if(h<endH)hb[h]=(hb[h]||0)+1}
   const hs=Object.keys(hb).map(Number);const h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
   $('#chLb').textContent='Books per hour'+(CFG.shift?' · '+CFG.shift+' shift':'');
-  if(!$('.walker'))$('.chart').insertAdjacentHTML('beforeend','<span class="walker">'+bookling('happy','#ffc857')+'</span>');
+  if(!$('.walker')&&IMG.p_ladder)$('.chart').insertAdjacentHTML('beforeend',fig('p_ladder','walker'));
   const lastH=hb[endH-1]||0,prevBest=Math.max(0,...Object.entries(hb).filter(([h])=>+h<endH-1).map(([,v])=>v));
   if(pulled&&lastH>0&&lastH>prevBest&&Object.keys(hb).length>1&&lastParty!==day+endH+SCREEN){lastParty=day+endH+SCREEN;party('Best hour of the day! '+fmt(lastH)+' books, '+hl)}
   const champ=[...list].sort((a,b)=>b.h-a.h)[0];
