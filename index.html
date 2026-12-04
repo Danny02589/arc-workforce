@@ -327,7 +327,7 @@ tr.off td{opacity:.6}
   <section id="v-trace" class="panel hidden">
     <div class="hd"><h1>Upload scan trace<small>Central Scan Trace from AI Scanning (Press or Hubble, CSV or Excel)</small></h1><button class="btn" data-back>‹ Overview</button></div>
     <div class="drop">
-      <p style="margin-top:0"><b>Upload the Central Scan Trace export.</b> Upload Press and Hubble separately; each replaces only its own project for that day.</p>
+      <p style="margin-top:0"><b>Upload the Central Scan Trace export.</b> Upload Hubble, Press and Egret separately; each replaces only its own project for that day.</p>
       <input type="file" id="xFile" accept=".csv,.xlsx,.xls">
       <p class="note">Only TXCA stations are counted. A work day runs 4:00 AM to 4:00 AM. Fails: image-quality on both projects, missing/weird pages on Press. Hubble fails from the QC Rejection Report and book values come from the daily automatic pull.</p>
     </div>
@@ -406,14 +406,14 @@ tr.off td{opacity:.6}
       <label>From<input type="date" id="pFrom"></label>
       <label>To<input type="date" id="pTo"></label>
       <label>Shift<select id="pShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
-      <label>Project<select id="pProj"><option value="">Press + Hubble</option><option value="pb">Press</option><option value="hb">Hubble</option></select></label>
+      <label>Project<select id="pProj"><option value="">All projects</option><option value="hb">Hubble</option><option value="pb">Press</option><option value="eb">Egret</option></select></label>
       <label>Sort by<select id="pSort"><option value="b">Books</option><option value="bph">Books per hour</option><option value="pg">Pages</option><option value="v">Book value</option><option value="fp">QC fail %</option><option value="n">Name</option></select></label>
       <button class="btn pri" id="pRun">Show</button>
       <button class="btn dl" id="pXls">Export to Excel</button>
     </div>
     <div id="pSum" class="note" style="margin-bottom:10px"></div>
     <div class="stats" id="pStats"></div>
-    <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Days</th><th class="n">Books</th><th class="n">Press</th><th class="n">Hubble</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th><th class="n">Fail %</th><th class="n">Book value</th></tr></thead><tbody id="pRows"></tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Days</th><th class="n">Books</th><th class="n">Hubble</th><th class="n">Press</th><th class="n">Egret</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th><th class="n">Fail %</th><th class="n">Book value</th></tr></thead><tbody id="pRows"></tbody></table></div>
     <p class="note">Daily totals per person, from the scan trace and station board (scan sheets before Dec 2026). Hours run from first to last scan, minus the break. Click a row for that person's days.</p>
   </section>
 
@@ -590,14 +590,14 @@ const renderDaily=()=>{
   const c={here:0,L:0,A:0,VO:0,none:0},ag={};let books=0,mins=0;
   for(const e of all){const s=(r[e.k]||{}).s;const g=ag[e.agency||'No agency']||(ag[e.agency||'No agency']={h:0,n:0});g.n++;
     if(s=='Present'||s=='Late'||s=='Early Departure'){c.here++;g.h++}if(s=='Late')c.L++;if(s=='Absent'||s=='No Call')c.A++;if(s=='Vacation'||s=='OFF')c.VO++;if(!s)c.none++;
-    const p=pr[e.k];if(p){books+=(p.pb||0)+(p.hb||0);mins+=p.m||0}}
+    const p=pr[e.k];if(p){books+=(p.pb||0)+(p.hb||0)+(p.eb||0);mins+=p.m||0}}
   const una=Object.entries(prodDoc.u||{});const unaN=una.reduce((t,[,o])=>t+o.n,0);
   $('#dStats').innerHTML=[[`${c.here} / ${all.length}`,'Here','big'],[c.L,'Late'],[c.A,'Absent / no call'],[c.VO,'Vacation / OFF'],[c.none,'Not marked'],[books?fmt(books):'—','Books scanned'],[mins?(books/(mins/60)).toFixed(1):'—','Books / hr'],[unaN?fmt(unaN):'0','Unassigned books']]
     .map(([b,a,k])=>`<div class="${k||''}"><b>${b}</b><span>${a}</span></div>`).join('');
   $('#dAg').innerHTML=Object.entries(ag).sort((a,b)=>b[1].n-a[1].n).map(([a,o])=>`<span>${esc(a)} <b>${o.h}/${o.n}</b></span>`).join('');
   $('#tUna').innerHTML=una.length?`<div class="una"><b>${fmt(unaN)} books have no one on their station.</b> Put the right person on that station below (use ⋯ for times) and the numbers update by themselves.<br>${una.sort((a,b)=>b[1].n-a[1].n).map(([st,o])=>`<span>Station ${esc(st)} · ${o.n} books · ${esc(hm12(o.fs))}–${esc(hm12(o.ls))}</span>`).join('')}</div>`:'';
   const dis=canWrite?'':' disabled';
-  $('#dRows').innerHTML=list.map(e=>{const v=r[e.k]||{},a=sr[e.k]||{},p=pr[e.k];const off=OFFS.includes(v.s);const sp=schedFor(e.k,date);const b=p?(p.pb||0)+(p.hb||0):0;
+  $('#dRows').innerHTML=list.map(e=>{const v=r[e.k]||{},a=sr[e.k]||{},p=pr[e.k];const off=OFFS.includes(v.s);const sp=schedFor(e.k,date);const b=p?(p.pb||0)+(p.hb||0)+(p.eb||0):0;
     return `<tr data-k="${esc(e.k)}" class="${off?'off':''}"><td class="nm">${esc(e.name)}<small>${esc(e.agency||'')}${sp?' · starts '+esc(fmtMin(toMin(sp))):''}</small></td><td>${esc(e.shift)}</td>
     <td><select class="st" title="${esc(stampTip(v))}"${dis}><option value="">—</option>${STAT.map(s=>`<option${v.s==s?' selected':''}>${s}</option>`).join('')}</select></td>
     <td><input type="checkbox" class="ex"${v.x?' checked':''}${dis} style="width:20px;height:20px;min-height:auto"></td>
@@ -659,17 +659,17 @@ $('#xFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#xPrev'
   try{await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',raw:/\.csv$/i.test(f.name)});const ws=wb.Sheets[wb.SheetNames[0]];
     const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});const hi=rows.findIndex(r=>r.some(c=>/^scan\s*station$/i.test(String(c).trim())));
     if(hi<0)throw new Error('No "Scan Station" column found. Is this the Central Scan Trace?');
-    TR=ARCPROD.parseTrace(rows[hi].map(String),rows.slice(hi+1),{project:/hubble/i.test(f.name)?'H':'P'});TR.file=f.name;
+    TR=ARCPROD.parseTrace(rows[hi].map(String),rows.slice(hi+1),{project:/hubble/i.test(f.name)?'H':/egret/i.test(f.name)?'E':'P'});TR.file=f.name;
     const ds=Object.entries(TR.byDate).sort((a,b)=>b[1].length-a[1].length);if(!ds.length)throw new Error('No TXCA scans in this file.');
     TR.pick=ds[0][0];xPreview()}catch(err){$('#xPrev').innerHTML='';show(err.message)}};
 async function xPreview(){const d=TR.pick,rows=TR.byDate[d];const projs=[...new Set(rows.map(r=>r[0]))];
   const sn=await db.doc('stn/'+d).get();const stn=sn.exists?sn.data().r||{}:{};
   const t=await db.doc('trc/'+d).get();const keep=t.exists?(t.data().rows||[]).filter(r=>!projs.includes(r[0])):[];
   const res=ARCPROD.attribute(keep.concat(rows),stn,EMP);TR.keep=keep;
-  const una=Object.entries(res.u);const P=rows.filter(r=>r[0]=='P').length,H=rows.length-P;
+  const una=Object.entries(res.u);const P=rows.filter(r=>r[0]=='P').length,E=rows.filter(r=>r[0]=='E').length,H=rows.length-P-E;
   $('#xPrev').innerHTML=`<div class="bar"><label>Work day<select id="xDay">${Object.entries(TR.byDate).sort().map(([x,r])=>`<option value="${x}"${x==d?' selected':''}>${DAYS[parseD(x).getDay()].slice(0,3)} ${fmtD(x)} · ${r.length} books</option>`).join('')}</select></label></div>
-  <div class="stats"><div><b>${fmt(rows.length)}</b><span>Books in this file (${P?'Press '+fmt(P):''}${P&&H?', ':''}${H?'Hubble '+fmt(H):''})</span></div><div><b>${new Set(rows.map(r=>r[1])).size}</b><span>Stations</span></div><div><b>${Object.keys(res.r).length}</b><span>People credited</span></div><div><b>${fmt(una.reduce((a,[,o])=>a+o.n,0))}</b><span>Unassigned books</span></div><div><b>${rows.filter(r=>r[4]).length}</b><span>QC fails</span></div></div>
-  ${keep.length?`<p class="note">Keeps the ${fmt(keep.length)} ${projs.includes('P')?'Hubble':'Press'} books already saved for this day.</p>`:''}
+  <div class="stats"><div><b>${fmt(rows.length)}</b><span>Books in this file (${[H&&'Hubble '+fmt(H),P&&'Press '+fmt(P),E&&'Egret '+fmt(E)].filter(Boolean).join(', ')})</span></div><div><b>${new Set(rows.map(r=>r[1])).size}</b><span>Stations</span></div><div><b>${Object.keys(res.r).length}</b><span>People credited</span></div><div><b>${fmt(una.reduce((a,[,o])=>a+o.n,0))}</b><span>Unassigned books</span></div><div><b>${rows.filter(r=>r[4]).length}</b><span>QC fails</span></div></div>
+  ${keep.length?`<p class="note">Keeps the ${fmt(keep.length)} books from other projects already saved for this day.</p>`:''}
   ${Object.keys(stn).length?'':'<div class="msg">No station board for this day yet. Save anyway, then set stations on the Overview and the numbers fill in.</div>'}
   ${una.length?`<div class="una"><b>No one on:</b><br>${una.sort((a,b)=>b[1].n-a[1].n).map(([st,o])=>`<span>Station ${esc(st)} · ${o.n} books · ${esc(hm12(o.fs))}–${esc(hm12(o.ls))}</span>`).join('')}</div>`:''}
   <button class="btn pri" id="xGo"${canWrite?'':' disabled'}>Save ${fmt(rows.length)} books for ${fmtD(d)}</button>`;
@@ -793,24 +793,24 @@ const fmt=n=>Math.round(n).toLocaleString();
 const money=n=>'$'+(Math.round(n)||0).toLocaleString();
 let PR=null;
 const prodRange=async(from,to)=>(await db.collection('prod').where('date','>=',from).where('date','<=',to).get()).docs.map(d=>d.data());
-const sumP=(recs,proj)=>{const t={days:0,b:0,pb:0,hb:0,pg:0,m:0,f:0,v:0};recs.forEach(({v})=>{const pb=v.pb||0,hb=v.hb||0;if(proj=='pb'&&!pb)return;if(proj=='hb'&&!hb)return;t.days++;t.pb+=pb;t.hb+=hb;t.b+=proj=='pb'?pb:proj=='hb'?hb:pb+hb;t.pg+=v.pg||0;t.m+=v.m||0;t.f+=v.f||0;t.v+=v.v||0});t.bph=t.m?t.b/(t.m/60):0;t.fp=t.b?t.f/t.b:0;return t};
+const sumP=(recs,proj)=>{const t={days:0,b:0,pb:0,hb:0,eb:0,pg:0,m:0,f:0,v:0};recs.forEach(({v})=>{const pb=v.pb||0,hb=v.hb||0,eb=v.eb||0;if(proj=='pb'&&!pb)return;if(proj=='hb'&&!hb)return;if(proj=='eb'&&!eb)return;t.days++;t.pb+=pb;t.hb+=hb;t.eb+=eb;t.b+=proj=='pb'?pb:proj=='hb'?hb:proj=='eb'?eb:pb+hb+eb;t.pg+=v.pg||0;t.m+=v.m||0;t.f+=v.f||0;t.v+=v.v||0});t.bph=t.m?t.b/(t.m/60):0;t.fp=t.b?t.f/t.b:0;return t};
 async function runProd(){if(!db)return;const from=$('#pFrom').value,to=$('#pTo').value,sh=$('#pShift').value,proj=$('#pProj').value,so=$('#pSort').value;if(!from||!to||from>to)return show('Pick a valid date range.');
   $('#pSum').textContent='Loading…';
   try{const docs=await prodRange(from,to);const by={};docs.forEach(d=>Object.entries(d.r||{}).forEach(([k,v])=>{if(v)(by[k]=by[k]||[]).push({d:d.date,v})}));
     let rows=Object.entries(by).map(([k,recs])=>({k,e:EMP[k],recs:recs.sort((a,b)=>a.d<b.d?-1:1),...sumP(recs,proj)})).filter(r=>r.days&&(!sh||(r.e&&r.e.shift==sh)));
     const S={n:(a,b)=>nm(a.k).localeCompare(nm(b.k)),fp:(a,b)=>b.fp-a.fp};rows.sort(S[so]||((a,b)=>b[so]-a[so]));
-    PR={from,to,rows,proj};const T=rows.reduce((t,r)=>{['b','pb','hb','pg','m','f','v'].forEach(x=>t[x]=(t[x]||0)+r[x]);return t},{});
+    PR={from,to,rows,proj};const T=rows.reduce((t,r)=>{['b','pb','hb','eb','pg','m','f','v'].forEach(x=>t[x]=(t[x]||0)+r[x]);return t},{});
     $('#pSum').textContent=`${from} to ${to} · ${docs.length} production days · ${rows.length} people${sh?' · '+sh+' shift':''}`+(docs.length?'':' · no production numbers saved for these dates yet');
-    $('#pStats').innerHTML=[['Books',fmt(T.b||0)],['Press',fmt(T.pb||0)],['Hubble',fmt(T.hb||0)],['Pages',fmt(T.pg||0)],['Books/hr',T.m?(T.b/(T.m/60)).toFixed(1):'—'],['QC fail %',T.b?(100*T.f/T.b).toFixed(1)+'%':'—'],['Book value',money(T.v||0)]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
-    $('#pRows').innerHTML=rows.map((r,i)=>`<tr class="click" data-i="${i}"><td>${esc(nm(r.k))}</td><td>${esc(r.e?r.e.shift:'')}</td><td class="n">${r.days}</td><td class="n"><b>${fmt(r.b)}</b></td><td class="n">${fmt(r.pb)}</td><td class="n">${fmt(r.hb)}</td><td class="n">${fmt(r.pg)}</td><td class="n">${(r.m/60).toFixed(1)}</td><td class="n">${r.bph.toFixed(1)}</td><td class="n">${r.f}</td><td class="n">${(100*r.fp).toFixed(1)}%</td><td class="n">${money(r.v)}</td></tr>`).join('')||'<tr><td colspan="12" class="dim">No production numbers in this range.</td></tr>'}
+    $('#pStats').innerHTML=[['Books',fmt(T.b||0)],['Hubble',fmt(T.hb||0)],['Press',fmt(T.pb||0)],['Egret',fmt(T.eb||0)],['Pages',fmt(T.pg||0)],['Books/hr',T.m?(T.b/(T.m/60)).toFixed(1):'—'],['QC fail %',T.b?(100*T.f/T.b).toFixed(1)+'%':'—'],['Book value',money(T.v||0)]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+    $('#pRows').innerHTML=rows.map((r,i)=>`<tr class="click" data-i="${i}"><td>${esc(nm(r.k))}</td><td>${esc(r.e?r.e.shift:'')}</td><td class="n">${r.days}</td><td class="n"><b>${fmt(r.b)}</b></td><td class="n">${fmt(r.hb)}</td><td class="n">${fmt(r.pb)}</td><td class="n">${fmt(r.eb)}</td><td class="n">${fmt(r.pg)}</td><td class="n">${(r.m/60).toFixed(1)}</td><td class="n">${r.bph.toFixed(1)}</td><td class="n">${r.f}</td><td class="n">${(100*r.fp).toFixed(1)}%</td><td class="n">${money(r.v)}</td></tr>`).join('')||'<tr><td colspan="12" class="dim">No production numbers in this range.</td></tr>'}
   catch(e){$('#pSum').textContent='';show('Could not load production: '+e.message)}}
 $('#pRun').onclick=runProd;['#pShift','#pProj','#pSort'].forEach(s=>$(s).onchange=runProd);
 $('#pRows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=PR.rows[+tr.dataset.i];const t12=s=>s?fmtMin(toMin(s)):'';
   $('#pTitle').textContent=nm(r.k)+' · '+PR.from+' to '+PR.to;
-  $('#pBody').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Station</th><th class="n">Press</th><th class="n">Hubble</th><th class="n">Pages</th><th>First–last scan</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th></tr></thead><tbody>${r.recs.map(({d,v})=>{const b=(v.pb||0)+(v.hb||0);return `<tr><td>${esc(d)}</td><td>${esc(v.st||'')}</td><td class="n">${v.pb||0}</td><td class="n">${v.hb||0}</td><td class="n">${fmt(v.pg||0)}</td><td style="white-space:nowrap">${esc(t12(v.fs))}${v.ls?' – '+esc(t12(v.ls)):''}</td><td class="n">${((v.m||0)/60).toFixed(1)}</td><td class="n">${v.m?(b/(v.m/60)).toFixed(1):''}</td><td class="n">${v.f||0}</td></tr>`}).join('')}</tbody></table></div>`;$('#pDlg').showModal()};
+  $('#pBody').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Station</th><th class="n">Hubble</th><th class="n">Press</th><th class="n">Egret</th><th class="n">Pages</th><th>First–last scan</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th></tr></thead><tbody>${r.recs.map(({d,v})=>{const b=(v.pb||0)+(v.hb||0)+(v.eb||0);return `<tr><td>${esc(d)}</td><td>${esc(v.st||'')}</td><td class="n">${v.hb||0}</td><td class="n">${v.pb||0}</td><td class="n">${v.eb||0}</td><td class="n">${fmt(v.pg||0)}</td><td style="white-space:nowrap">${esc(t12(v.fs))}${v.ls?' – '+esc(t12(v.ls)):''}</td><td class="n">${((v.m||0)/60).toFixed(1)}</td><td class="n">${v.m?(b/(v.m/60)).toFixed(1):''}</td><td class="n">${v.f||0}</td></tr>`}).join('')}</tbody></table></div>`;$('#pDlg').showModal()};
 $('#pXls').onclick=async()=>{if(!PR)return show('Show a range first.');await loadXLSX();
-  const aoa=[['Employee','Shift','Days','Books','Press','Hubble','Pages','Hours','Books/hr','QC fails','Fail %','Book value']].concat(PR.rows.map(r=>[nm(r.k),r.e?r.e.shift:'',r.days,r.b,r.pb,r.hb,r.pg,+(r.m/60).toFixed(2),+r.bph.toFixed(1),r.f,+(100*r.fp).toFixed(1),+r.v.toFixed(2)]));
-  const det=[['Date','Employee','Shift','Station','Press','Hubble','Pages','Hours','QC fails','Book value','First scan','Last scan']];PR.rows.forEach(r=>r.recs.forEach(({d,v})=>det.push([d,nm(r.k),r.e?r.e.shift:'',v.st||'',v.pb||0,v.hb||0,v.pg||0,+((v.m||0)/60).toFixed(2),v.f||0,v.v||0,v.fs||'',v.ls||''])));
+  const aoa=[['Employee','Shift','Days','Books','Hubble','Press','Egret','Pages','Hours','Books/hr','QC fails','Fail %','Book value']].concat(PR.rows.map(r=>[nm(r.k),r.e?r.e.shift:'',r.days,r.b,r.hb,r.pb,r.eb,r.pg,+(r.m/60).toFixed(2),+r.bph.toFixed(1),r.f,+(100*r.fp).toFixed(1),+r.v.toFixed(2)]));
+  const det=[['Date','Employee','Shift','Station','Hubble','Press','Egret','Pages','Hours','QC fails','Book value','First scan','Last scan']];PR.rows.forEach(r=>r.recs.forEach(({d,v})=>det.push([d,nm(r.k),r.e?r.e.shift:'',v.st||'',v.hb||0,v.pb||0,v.eb||0,v.pg||0,+((v.m||0)/60).toFixed(2),v.f||0,v.v||0,v.fs||'',v.ls||''])));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Summary');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily detail');
   save(`Productivity ${PR.from} to ${PR.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 
