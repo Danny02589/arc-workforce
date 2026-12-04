@@ -31,7 +31,7 @@
 
   const isFail=(proj,status,rej)=>{if(rej)return true;const s=String(status||'');
     if(/image\s*quality/i.test(s)&&!/low\s*quality\s*original/i.test(s))return true;
-    return proj=='P'&&/missing|weird/i.test(s)};
+    return proj=='P'&&/missing|weird/i.test(s)}; // Hubble and Egret fails come from their QC Rejection Reports
 
   // header: array of column names; rows: arrays. Returns {byDate:{date:[[proj,station,min,pages,fail,value,barcode]]}, skipped}
   function parseTrace(header,rows,opts){opts=opts||{};
@@ -43,7 +43,7 @@
     for(const r of rows){const stm=String(r[cSt]||'').match(/TXCA[-_ ]?(?:ST(?:ATION)?)?(\d{2,4})/i);if(!stm){skipped++;continue}
       const w=when(r[cT]);if(!w){skipped++;continue}
       const bc=String(cBc>=0?r[cBc]:'').trim(),box=String(cBox>=0?r[cBox]:'').trim();
-      let proj=cPj>=0&&r[cPj]?(/^h/i.test(r[cPj])?'H':'P'):/^HB/i.test(bc||box)?'H':/^PR/i.test(bc||box)?'P':(opts.project||'P');
+      let proj=cPj>=0&&r[cPj]?(/^h/i.test(r[cPj])?'H':/^e/i.test(r[cPj])?'E':'P'):/^HB/i.test(bc||box)?'H':/^EG/i.test(bc||box)?'E':/^PR/i.test(bc||box)?'P':(opts.project||'P');
       const pg=parseInt(String(cPg>=0?r[cPg]:'').replace(/,/g,''))||0;
       const rej=cRj>=0&&/^(1|true|yes|y)$/i.test(String(r[cRj]).trim());
       const val=cPr>=0?parseFloat(String(r[cPr]).replace(/[$,]/g,''))||0:0;
@@ -70,13 +70,13 @@
       // outside every window but the station has exactly one person that day: give it to them (early start / stayed late)
       const own=[...new Set(seg.filter(s=>s.st==st).map(s=>s.k))];return own.length==1?seg.find(s=>s.st==st):null};
     for(const [proj,st,m,pg,f,v] of rows){const s=pick(st,m);
-      if(!s){const o=u[st]||(u[st]={n:0,pb:0,hb:0,fs:m,ls:m});o.n++;proj=='H'?o.hb++:o.pb++;o.fs=Math.min(o.fs,m);o.ls=Math.max(o.ls,m);continue}
-      const o=by[s.k]||(by[s.k]={pb:0,hb:0,pg:0,f:0,v:0,fs:m,ls:m,sts:new Set()});
-      proj=='H'?o.hb++:o.pb++;o.pg+=pg;o.f+=f;if(proj=='H')o.v+=v;o.fs=Math.min(o.fs,m);o.ls=Math.max(o.ls,m);o.sts.add(st)}
+      if(!s){const o=u[st]||(u[st]={n:0,pb:0,hb:0,eb:0,fs:m,ls:m});o.n++;o[proj=='H'?'hb':proj=='E'?'eb':'pb']++;o.fs=Math.min(o.fs,m);o.ls=Math.max(o.ls,m);continue}
+      const o=by[s.k]||(by[s.k]={pb:0,hb:0,eb:0,pg:0,f:0,v:0,fs:m,ls:m,sts:new Set()});
+      o[proj=='H'?'hb':proj=='E'?'eb':'pb']++;o.pg+=pg;o.f+=f;if(proj=='H')o.v+=v;o.fs=Math.min(o.fs,m);o.ls=Math.max(o.ls,m);o.sts.add(st)}
     const hm=m=>pad(Math.floor((m%1440)/60))+':'+pad(m%60);
     const r={};for(const [k,o] of Object.entries(by)){const span=o.ls-o.fs;const br=span>=240?60:span>=60?30:0;
-      r[k]={pb:o.pb,hb:o.hb,pg:o.pg,f:o.f,v:Math.round(o.v*100)/100,m:Math.max(0,span-br),fs:hm(o.fs),ls:hm(o.ls),st:[...o.sts].join(',')}}
-    const un={};for(const [st,o] of Object.entries(u))un[st]={n:o.n,pb:o.pb,hb:o.hb,fs:hm(o.fs),ls:hm(o.ls)};
+      r[k]={pb:o.pb,hb:o.hb,eb:o.eb,pg:o.pg,f:o.f,v:Math.round(o.v*100)/100,m:Math.max(0,span-br),fs:hm(o.fs),ls:hm(o.ls),st:[...o.sts].join(',')}}
+    const un={};for(const [st,o] of Object.entries(u))un[st]={n:o.n,pb:o.pb,hb:o.hb,eb:o.eb,fs:hm(o.fs),ls:hm(o.ls)};
     return {r,u:un,books:rows.length}}
 
   const api={parseTrace,attribute,when,TZ};
