@@ -99,91 +99,140 @@
 
 </script></head><body>
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--card:#131d30;--ink:#eef3f9;--mut:#8fa0b6;--line:#22314a;--g:#2BBF9F;--r:#ff6b7d;--b:#5b9bff;--y:#ffc857}
+:root{color-scheme:dark;--bg:#0b1220;--card:#131d30;--ink:#eef3f9;--mut:#8fa0b6;--line:#22314a;--g:#2BBF9F;--r:#ff6b7d;--b:#5b9bff;--h:#b18cff;--y:#ffc857}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.3 "Open Sans",system-ui,sans-serif;overflow:hidden}
-.wrap{display:grid;grid-template-rows:auto auto 1fr auto;height:100vh;padding:2vh 2vw;gap:1.6vh}
-header{display:flex;align-items:baseline;gap:2vw}
-header h1{margin:0;font-size:clamp(22px,3vw,44px);font-weight:800;letter-spacing:-.01em}
-header .sub{color:var(--mut);font-size:clamp(13px,1.3vw,20px)}
-header .upd{margin-left:auto;color:var(--mut);font-size:clamp(12px,1.2vw,18px);text-align:right}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.25 "Open Sans",system-ui,sans-serif;overflow:hidden}
+.wrap{display:grid;grid-template-rows:auto auto 1fr auto;height:100vh;padding:2vmin;gap:1.6vmin}
+header{display:flex;align-items:center;gap:2vmin;flex-wrap:wrap}
+header h1{margin:0;font-size:4.2vmin;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+header .tag{background:var(--b);color:#fff;font-weight:800;font-size:2.4vmin;padding:.5vmin 1.4vmin;border-radius:99px;white-space:nowrap}
+header .tag.s2{background:var(--h)}header .tag.v{background:var(--g);color:#06231c}
+header .upd{margin-left:auto;color:var(--mut);font-size:1.9vmin;text-align:right}
 header .upd b{color:var(--ink)}
-.kpi{display:grid;grid-template-columns:repeat(5,1fr);gap:1.2vw}
-.kpi div{background:var(--card);border-radius:14px;padding:1.4vh 1.2vw}
-.kpi b{display:block;font-size:clamp(26px,3.6vw,60px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
-.kpi span{color:var(--mut);font-size:clamp(11px,1vw,16px);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(18vmin,1fr));gap:1.4vmin}
+.kpi div{background:var(--card);border-radius:1.6vmin;padding:1.4vmin 1.8vmin}
+.kpi b{display:block;font-size:6.4vmin;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--mut);font-size:1.6vmin;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .kpi .hr b{color:var(--g)}.kpi .qc b{color:var(--r)}
-.tiles{display:grid;grid-template-columns:repeat(var(--cols,6),1fr);grid-auto-rows:minmax(0,1fr);gap:1vh 1vw;overflow:hidden;min-height:0}
-.t{background:var(--card);border-radius:14px;padding:1vh 1vw;border-top:5px solid var(--b);display:grid;gap:.3vh;align-content:center;max-height:24vh;overflow:hidden}
-.t.H{border-top-color:#b18cff}
-.t .h{display:flex;align-items:baseline;gap:8px}
-.t .st{font-size:clamp(20px,2.2vw,36px);font-weight:800;font-variant-numeric:tabular-nums}
-.t .pj{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.06em}
-.t .nm{color:var(--mut);font-size:clamp(12px,1vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.2em}
-.t .n{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-.t .n div b{display:block;font-size:clamp(18px,2vw,34px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
-.t .n div span{font-size:clamp(10px,.8vw,13px);color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.main{min-height:0;overflow:hidden}
+.tiles{display:grid;grid-template-columns:repeat(var(--cols,4),1fr);grid-template-rows:repeat(var(--rows,4),1fr);gap:1.2vmin;height:100%}
+.t{background:var(--card);border-radius:1.6vmin;padding:1vmin 1.6vmin;border-top:.7vmin solid var(--b);display:grid;align-content:center;gap:.4vmin;overflow:hidden}
+.t.H{border-top-color:var(--h)}
+.t .h{display:flex;align-items:baseline;gap:1vmin}
+.t .st{font-size:var(--fs,4.6vmin);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.t .pj{font-size:1.5vmin;font-weight:800;color:var(--mut);letter-spacing:.08em}
+.t .n{display:grid;grid-template-columns:repeat(3,1fr);gap:.6vmin}
+.t .n b{display:block;font-size:var(--fn,4.2vmin);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
+.t .n span{font-size:1.4vmin;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
 .t .n .hr b{color:var(--g)}.t .n .qc b{color:var(--mut)}.t .n .qc.bad b{color:var(--r)}
 .t.idle{opacity:.45}
-.chart{background:var(--card);border-radius:14px;padding:1.2vh 1.2vw;display:grid;grid-template-columns:auto 1fr;gap:1vw;align-items:end}
-.chart .lb{color:var(--mut);font-size:clamp(11px,1vw,15px);font-weight:700;text-transform:uppercase;letter-spacing:.06em;align-self:center}
-.bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;height:9vh;align-items:end}
-.bar{display:grid;grid-template-rows:auto 1fr auto;height:100%;text-align:center;font-size:clamp(10px,.85vw,14px);color:var(--mut)}
-.bar i{display:block;background:var(--b);border-radius:4px 4px 0 0;align-self:end}
+.rank{display:grid;grid-template-columns:repeat(var(--cols,1),1fr);grid-template-rows:repeat(var(--rows,10),1fr);grid-auto-flow:column;gap:1vmin 2vmin;height:100%}
+.r{display:grid;grid-template-columns:var(--stw,11vmin) 1fr auto;align-items:center;gap:1.4vmin;background:var(--card);border-radius:1.2vmin;padding:0 1.6vmin;overflow:hidden}
+.r .st{font-size:var(--fr,3.6vmin);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.r .st small{display:block;font-size:1.3vmin;color:var(--mut);letter-spacing:.08em;font-weight:800}
+.r .bw{height:55%;background:var(--line);border-radius:.8vmin;overflow:hidden}
+.r .bw i{display:block;height:100%;background:var(--g);border-radius:.8vmin}
+.r.H .bw i{background:var(--h)}.r.zero{opacity:.45}
+.r .v{text-align:right;white-space:nowrap}
+.r .v b{font-size:var(--fr,3.6vmin);font-weight:800;font-variant-numeric:tabular-nums}
+.r .v em{font-style:normal;font-size:1.8vmin;color:var(--mut);font-weight:700;margin-left:1.2vmin}
+.r .v em.bad{color:var(--r)}
+.chart{background:var(--card);border-radius:1.6vmin;padding:1.2vmin 1.6vmin;display:grid;gap:.6vmin}
+.chart .lb{color:var(--mut);font-size:1.5vmin;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.6vmin;height:11vmin;align-items:end}
+.bar{display:grid;grid-template-rows:auto 1fr auto;height:100%;text-align:center;font-size:1.4vmin;color:var(--mut)}
+.bar i{display:block;background:var(--b);border-radius:.5vmin .5vmin 0 0;align-self:end}
 .bar.last i{background:var(--g)}.bar em{font-style:normal;color:var(--ink);font-weight:700}
-.msg{position:fixed;inset:auto 2vw 2vh auto;background:#3b2f10;color:var(--y);padding:10px 14px;border-radius:10px;font-weight:600}
-.empty{grid-column:1/-1;color:var(--mut);font-size:clamp(16px,1.6vw,26px);padding:6vh 0;text-align:center}
+.empty{display:grid;place-items:center;height:100%;color:var(--mut);font-size:3vmin;text-align:center;padding:0 4vmin}
+.msg{position:fixed;left:2vmin;bottom:2vmin;background:#3b2f10;color:var(--y);padding:1vmin 1.6vmin;border-radius:1vmin;font-weight:600}
+#gear{position:fixed;right:2vmin;bottom:2vmin;width:7vmin;height:7vmin;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:3.6vmin;cursor:pointer;opacity:0;transition:opacity .3s;box-shadow:0 0 0 2px var(--line)}
+body.mv #gear,#gear:focus-visible{opacity:1}
+#set{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:5}
+#set[hidden]{display:none}
+#set form{background:var(--card);border-radius:2vmin;padding:3vmin;display:grid;gap:2.4vmin;width:min(92vw,640px);font-size:18px}
+#set h2{margin:0;font-size:24px}
+#set .row{display:grid;gap:8px}#set .row>span{color:var(--mut);font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.06em}
+#set .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#set .seg label{flex:1;text-align:center;padding:12px 6px;cursor:pointer;font-weight:700;position:relative}
+#set .seg input{position:absolute;opacity:0}
+#set .seg label:has(input:checked){background:var(--b);color:#fff}
+#set .seg label:has(input:focus-visible){outline:3px solid var(--y);outline-offset:-3px}
+#set button{background:var(--b);color:#fff;border:0;border-radius:10px;padding:12px;font-weight:800;font-size:18px;cursor:pointer}
+#set p{margin:0;color:var(--mut);font-size:14px}
 </style>
 <div class="wrap">
-  <header><h1>◆ Scanning floor</h1><span class="sub" id="sub"></span><span class="upd" id="upd"></span></header>
+  <header><h1>◆ Scanning floor</h1><span class="tag" id="tShift"></span><span class="tag v" id="tView"></span><span class="upd" id="upd"></span></header>
   <div class="kpi" id="kpi"></div>
-  <div class="tiles" id="tiles"></div>
-  <div class="chart"><span class="lb">Books per hour</span><div class="bars" id="bars"></div></div>
+  <div class="main" id="main"></div>
+  <div class="chart"><span class="lb" id="chLb">Books per hour</span><div class="bars" id="bars"></div></div>
 </div>
 <div class="msg" id="msg" hidden></div>
+<button id="gear" aria-label="Display settings" title="Display settings (or press S)">⚙</button>
+<div id="set" hidden><form id="setF">
+  <h2 id="setT">Display settings</h2>
+  <div class="row"><span>Show</span><div class="seg"><label><input type="radio" name="view" value="today">Today by station</label><label><input type="radio" name="view" value="hour">Last hour ranking</label></div></div>
+  <div class="row"><span>Shift</span><div class="seg"><label><input type="radio" name="shift" value="">Both</label><label><input type="radio" name="shift" value="1st">1st shift</label><label><input type="radio" name="shift" value="2nd">2nd shift</label></div></div>
+  <div class="row"><span>Project</span><div class="seg"><label><input type="radio" name="project" value="">Both</label><label><input type="radio" name="project" value="P">Press</label><label><input type="radio" name="project" value="H">Hubble</label></div></div>
+  <p>Saved on this PC for this screen. Set the other monitor's window separately. Move the mouse (or press S) to bring this back.</p>
+  <button>Done</button>
+</form></div>
 <script src="attrib.js"></script>
 <script>
 (async()=>{
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString();
-const P=new URLSearchParams(location.search);const SHIFT=P.get('shift')||'';const PROJ=(P.get('project')||'').toUpperCase().slice(0,1);
+const U=new URLSearchParams(location.search);const SCREEN=U.get('screen')||'1';const KEY='arcwf.display.'+SCREEN;
+let CFG={view:'today',shift:'',project:''};let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY)||'null');Object.assign(CFG,saved||{})}catch(e){}
+if(U.has('view'))CFG.view=U.get('view');if(U.has('shift'))CFG.shift=U.get('shift');if(U.has('project'))CFG.project=(U.get('project')||'').toUpperCase().slice(0,1);
+const saveCfg=()=>{try{localStorage.setItem(KEY,JSON.stringify(CFG))}catch(e){}};
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
-let day=P.get('date')||ymd(new Date());
-let EMP={},TRC=null,STN={},unsub=[];
+let day=U.get('date')||ymd(new Date());
+let TRC=null,unsub=null;
 const db=await claude.use('db');
 const msg=t=>{const m=$('#msg');m.hidden=!t;m.textContent=t||''};
-db.collection('emp').onSnapshot(s=>{EMP={};s.docs.forEach(d=>EMP[d.id]=d.data());render()},()=>{});
-function sub(){unsub.forEach(u=>u());TRC=null;STN={};
-  unsub=[db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;render()},e=>msg('Could not load scans: '+e.message)),
-         db.doc('stn/'+day).onSnapshot(s=>{STN=s.exists?(s.data().r||{}):{};render()},()=>{})];render()}
+function sub(){unsub&&unsub();TRC=null;unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));render()}
 sub();
-// roll over to the new day after midnight, and re-render each minute so the "last hour" label stays right
-setInterval(()=>{const d=P.get('date')||ymd(new Date());if(d!==day){day=d;sub()}else render()},60000);
+setInterval(()=>{const d=U.get('date')||ymd(new Date());if(d!==day){day=d;sub()}else render()},60000);
+addEventListener('resize',()=>render());
+let mvT;addEventListener('mousemove',()=>{document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(()=>document.body.classList.remove('mv'),3000)});
+const openSet=()=>{const f=$('#setF');for(const n of ['view','shift','project'])f.querySelector(`input[name=${n}][value="${CFG[n]}"]`).checked=true;$('#setT').textContent='Display settings · screen '+SCREEN;$('#set').hidden=false};
+$('#gear').onclick=openSet;addEventListener('keydown',e=>{if((e.key=='s'||e.key=='S')&&$('#set').hidden)openSet();if(e.key=='Escape')$('#set').hidden=true});
+$('#setF').addEventListener('change',e=>{CFG[e.target.name]=e.target.value;saveCfg();render()});
+$('#setF').onsubmit=e=>{e.preventDefault();saveCfg();$('#set').hidden=true};
+if(!saved&&!U.has('view'))setTimeout(openSet,800);
+
+function fit(n,el,ratio){const W=el.clientWidth||1,H=el.clientHeight||1;let best={c:1,r:n,s:0,h:H/n};
+  for(let c=1;c<=Math.max(1,n);c++){const r=Math.ceil(n/c);const w=W/c,h=H/r;const s=Math.min(w/ratio,h);if(s>best.s)best={c,r,s,w,h}}return best}
 function render(){
-  const D=new Date(day+'T12:00:00');$('#sub').textContent=D.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})+(SHIFT?' · '+SHIFT+' shift':'')+(PROJ?' · '+(PROJ=='H'?'Hubble':'Press'):'');
-  let rows=(TRC&&TRC.rows)||[];if(PROJ)rows=rows.filter(r=>r[0]==PROJ);
-  if(SHIFT)rows=rows.filter(r=>SHIFT=='2nd'?r[2]>=870:r[2]<870);
-  // "last hour" = the last full clock hour covered by the latest pull
+  const D=new Date(day+'T12:00:00');
+  $('#tShift').textContent=(CFG.shift?CFG.shift+' shift':'Both shifts')+(CFG.project?' · '+(CFG.project=='H'?'Hubble':'Press'):'');$('#tShift').className='tag'+(CFG.shift=='2nd'?' s2':'');
+  let rows=(TRC&&TRC.rows)||[];if(CFG.project)rows=rows.filter(r=>r[0]==CFG.project);
+  if(CFG.shift)rows=rows.filter(r=>CFG.shift=='2nd'?r[2]>=870:r[2]<870);
   const pulled=TRC&&TRC.pulled?new Date(TRC.pulled):null;
-  let endMin=pulled&&ymd(pulled)==day?pulled.getHours()*60+pulled.getMinutes():rows.length?Math.max(...rows.map(r=>r[2])):0;
-  const endH=Math.floor(endMin/60),hS=(endH-1)*60,hE=endH*60;
-  $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>Next update on the hour`:(TRC?'From the scan trace upload':'Waiting for the first update (8 AM)');
-  const by={};for(const [pj,st,m,pg,f] of rows){const o=by[st]||(by[st]={st,pj:{},n:0,h:0,f:0,fh:0,pg:0,last:0});o.pj[pj]=(o.pj[pj]||0)+1;o.n++;o.pg+=pg;o.f+=f;if(m>=hS&&m<hE){o.h++;o.fh+=f}o.last=Math.max(o.last,m)}
-  const tot=rows.length,lh=rows.filter(r=>r[2]>=hS&&r[2]<hE).length,qc=rows.filter(r=>r[4]).length,P_=rows.filter(r=>r[0]=='P').length;
-  const hl=endH>0?hlab(endH-1)+'–'+hlab(endH):'Last hour';
-  $('#kpi').innerHTML=[[fmt(tot),'Books today'],[fmt(lh),'Last hour · '+hl,'hr'],[fmt(qc),'QC errors today','qc'],[fmt(P_),'Press'],[fmt(tot-P_),'Hubble']].map(([b,s,c])=>`<div class="${c||''}"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
-  // who is on each station (station board), current shift first
-  const names={};const nowMin=new Date().getHours()*60;
-  for(const [k,a] of Object.entries(STN)){const e=EMP[k];if(!e||!a)continue;if(SHIFT&&e.shift!==SHIFT)continue;
-    for(const st of [a.st,a.st2].filter(Boolean)){(names[st]=names[st]||[]).push({n:e.name.split(' ')[0]+' '+(e.name.split(' ').slice(-1)[0]||'').slice(0,1)+'.',on:(e.shift=='2nd')==(nowMin>=870)})}}
-  const list=Object.values(by).sort((a,b)=>+a.st-+b.st);$('#tiles').style.setProperty('--cols',Math.max(4,Math.ceil(Math.sqrt(list.length*1.9))));
-  $('#tiles').innerHTML=list.length?list.map(o=>{const pj=Object.keys(o.pj).sort((a,b)=>o.pj[b]-o.pj[a])[0];const nm=(names[o.st]||[]).sort((a,b)=>b.on-a.on).map(x=>x.n).join(' / ');
-    return `<div class="t ${pj}${o.h?'':' idle'}"><div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${pj=='H'?'HUBBLE':'PRESS'}</span></div>    <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`}).join('')
-    :`<div class="empty">${TRC?'No scans yet today.':'No scan numbers for today yet. The first update comes in at 8 AM.'}</div>`;
-  // hourly bars from 5 AM to the last hour with data
-  const hb={};for(const r of rows){const h=Math.floor(r[2]/60);hb[h]=(hb[h]||0)+1}
-  const hs=Object.keys(hb).map(Number).filter(h=>h<endH);const h0=Math.min(5,...hs),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
+  const endMin=pulled&&ymd(pulled)==day?pulled.getHours()*60+pulled.getMinutes():(TRC&&TRC.rows&&TRC.rows.length?Math.max(...TRC.rows.map(r=>r[2]))+1:0);
+  const endH=Math.floor(endMin/60),hS=(endH-1)*60,hE=endH*60;const hl=endH>0?hlab(endH-1)+'–'+hlab(endH):'Last hour';
+  $('#tView').textContent=CFG.view=='hour'?'Last hour · '+hl:'Today · '+D.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
+  $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>Next update on the hour`:(TRC?'From the scan trace upload':'Waiting for the first update');
+  const by={};for(const [pj,st,m,pg,f] of rows){const o=by[st]||(by[st]={st,pj:{},n:0,h:0,f:0,fh:0});o.pj[pj]=(o.pj[pj]||0)+1;o.n++;o.f+=f;if(m>=hS&&m<hE){o.h++;o.fh+=f}}
+  const list=Object.values(by).map(o=>(o.p=Object.keys(o.pj).sort((a,b)=>o.pj[b]-o.pj[a])[0],o));
+  const tot=rows.length,lh=list.reduce((a,o)=>a+o.h,0),qc=list.reduce((a,o)=>a+o.f,0),qh=list.reduce((a,o)=>a+o.fh,0),P_=rows.filter(r=>r[0]=='P').length;
+  const active=list.filter(o=>o.h).length;
+  $('#kpi').innerHTML=(CFG.view=='hour'
+    ?[[fmt(lh),'Books last hour','hr'],[fmt(active),'Stations scanning'],[active?fmt(Math.round(lh/active)):'—','Avg per station'],[fmt(qh),'QC errors last hour','qc']]
+    :[[fmt(tot),'Books today'],[fmt(lh),'Last hour · '+hl,'hr'],[fmt(qc),'QC errors today','qc'],...(CFG.project?[]:[[fmt(P_),'Press'],[fmt(tot-P_),'Hubble']])])
+    .map(([b,s,c])=>`<div class="${c||''}"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
+  const M=$('#main');
+  if(!list.length){M.innerHTML=`<div class="empty">${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 8 AM.'}</div>`}
+  else if(CFG.view=='hour'){list.sort((a,b)=>b.h-a.h||+a.st-+b.st);const mx=Math.max(1,...list.map(o=>o.h));
+    const f=fit(list.length,M,7);const hgt=f.h;
+    M.innerHTML=`<div class="rank" style="--cols:${f.c};--rows:${f.r};--fr:${Math.round(Math.max(14,Math.min(hgt*.5,64)))}px;--stw:${Math.round(Math.max(60,Math.min(hgt*1.5,170)))}px">${list.map(o=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${esc(o.st)}<small>${o.p=='H'?'HUBBLE':'PRESS'}</small></span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC':''}</em><em>${fmt(o.n)} today</em></span></div>`).join('')}</div>`}
+  else{list.sort((a,b)=>+a.st-+b.st);const f=fit(list.length,M,1.55);const s=f.s;
+    M.innerHTML=`<div class="tiles" style="--cols:${f.c};--rows:${f.r};--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,80)))}px">${list.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}"><div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${o.p=='H'?'HUBBLE':'PRESS'}</span></div>
+      <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`).join('')}</div>`}
+  const hb={};for(const r of rows){const h=Math.floor(r[2]/60);if(h<endH)hb[h]=(hb[h]||0)+1}
+  const hs=Object.keys(hb).map(Number);const h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
+  $('#chLb').textContent='Books per hour'+(CFG.shift?' · '+CFG.shift+' shift':'');
   $('#bars').innerHTML=tot?[...Array(h1-h0+1)].map((_,i)=>{const h=h0+i,v=hb[h]||0;return `<div class="bar${h==endH-1?' last':''}"><em>${v?fmt(v):''}</em><i style="height:${Math.round(v/mx*100)}%"></i><span>${hlab(h).replace(' ','')}</span></div>`}).join(''):'';
 }
 })();
