@@ -165,7 +165,7 @@ function render(){
     :[[fmt(tot),'Books today'],[fmt(lh),'Last hour · '+hl,'hr'],[fmt(qc),'QC errors today','qc'],...(CFG.project?[]:[[fmt(P_),'Press'],[fmt(tot-P_),'Hubble']])])
     .map(([b,s,c])=>`<div class="${c||''}"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
   const M=$('#main');
-  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 8 AM.'}</div></div>`}
+  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 7 AM.'}</div></div>`}
   else if(CFG.view=='hour'){list.sort((a,b)=>b.h-a.h||+a.st-+b.st);const mx=Math.max(1,...list.map(o=>o.h));
     const f=fit(list.length,M,7);const hgt=f.h;
     M.innerHTML=`<div class="rank" style="--cols:${f.c};--rows:${f.r};--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px">${list.map(o=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${esc(o.st)}<small>${o.p=='H'?'HUBBLE':'PRESS'}</small></span><span>${!o.h?fig('p_tired'):list.indexOf(o)==0?fig('p_thumbs','hop'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}</span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC · ':''}${fmt(o.n)} today</em></span></div>`).join('')}</div>`}
