@@ -9,10 +9,14 @@ window._pstat='running';window._gz='';
  const splitLine=l=>{const r=[];let f='',q=false;for(let i=0;i<l.length;i++){const c=l[i];if(q){if(c=='"'){if(l[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c!='\r')f+=c}r.push(f);return r};
  const mq=async(dash,dc,card,vals)=>{const d=await fetch('/metabase/api/dashboard/'+dash).then(r=>r.json());const m=d.dashcards.find(c=>c.id==dc);const params=[];for(const [slug,v] of Object.entries(vals)){const p=d.parameters.find(x=>x.slug==slug);const t=p&&m.parameter_mappings.find(x=>x.parameter_id==p.id)?.target;if(t)params.push({id:p.id,type:p.type,value:v,target:t})}return fetch(`/metabase/api/dashboard/${dash}/dashcard/${dc}/card/${card}/query/csv`,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({parameters:JSON.stringify(params)})}).then(r=>r.text())};
  const toObjs=t=>{const rows=parseCSV(t);const h=rows.shift()||[];return rows.filter(r=>r.length>1).map(r=>Object.fromEntries(h.map((k,j)=>[k,r[j]])))};
- // QC Rejection Reports: Hubble (dashboard 46) and Egret (dashboard 60)
- const rejH=new Set(toObjs(await mq(46,1110,1096,{location_id:['TXCA']})).map(r=>r.ARC_BARCODE_ID).filter(Boolean));
+ // A scanner error is a scanner-caused QC result: Pages Missing, Weird or Image Quality.
+ // Cutting errors, physical damage and handwriting are not the scanner's fault and are not counted.
+ const scannerErr=s=>/missing|weird|image\s*quality/i.test(s||'')&&!/low\s*quality\s*original/i.test(s||'');
+ // QC Rejection Reports (barcode -> status): Hubble (dashboard 46) and Egret (dashboard 60)
+ const repMap=objs=>new Map(objs.filter(r=>r.ARC_BARCODE_ID).map(r=>[r.ARC_BARCODE_ID,r.QC_BOOK_STATUS||'']));
+ const rejH=repMap(toObjs(await mq(46,1110,1096,{location_id:['TXCA']})));
  if(!rejH.size)throw new Error('Hubble QC Rejection Report came back empty (session expired?)');
- const rejE=new Set(toObjs(await mq(60,1583,1535,{location_id:['TXCA']})).map(r=>r.ARC_BARCODE_ID).filter(Boolean));
+ const rejE=repMap(toObjs(await mq(60,1583,1535,{location_id:['TXCA']})));
  const rows=[],seen=new Set(),cnt={},byIsbn={};
  // Central Scan Trace: Hubble 46/1720/1700, Press 51/1242/1250, Egret 60/1555/1562
  for(const [P,dash,dc,card,rej] of [['H',46,1720,1700,rejH],['P',51,1242,1250,null],['E',60,1555,1562,rejE]]){
@@ -22,7 +26,8 @@ window._pstat='running';window._gz='';
   for(const r of objs){const st=r['Scan Station']||'',t=r['Scan Time']||'',bc=r['Arc Barcode ID']||'';
    if(!/TXCA/i.test(st)||!t||!bc||t.slice(0,10)<from||seen.has(P+bc))continue;seen.add(P+bc);
    const qc=r['Qc Book Status']||'';
-   const fail=(/image\s*quality/i.test(qc)&&!/low\s*quality\s*original/i.test(qc))||(P=='P'&&/missing|weird/i.test(qc))||(rej&&rej.has(bc));
+   // Press: from the trace status. Hubble/Egret: only once it is on that project's Rejection Report (or Image Quality in the trace).
+   const fail=(/image\s*quality/i.test(qc)&&scannerErr(qc))||(P=='P'&&scannerErr(qc))||(rej&&rej.has(bc)&&scannerErr(rej.get(bc)));
    rows.push([P,st.replace(/^TXCA-?/i,''),t.slice(0,16),+r['Pages']||0,fail?1:0,0]);cnt[P]++;
    if(P=='H'&&r['Isbn Number'])(byIsbn[r['Isbn Number']]=byIsbn[r['Isbn Number']]||[]).push(rows.length-1)}
   window._pstat='traces '+JSON.stringify(cnt)}
