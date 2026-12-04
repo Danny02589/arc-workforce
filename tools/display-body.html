@@ -122,6 +122,8 @@ if(U.has('view'))CFG.view=U.get('view');if(U.has('shift'))CFG.shift=U.get('shift
 const saveCfg=()=>{try{localStorage.setItem(KEY,JSON.stringify(CFG))}catch(e){}};
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
+// hours run on the half hour (2nd shift starts at 2:30): bucket h = h:30 to (h+1):30
+const HOFF=30,blab=h=>{h=((h%24)+24)%24;return (h%12||12)+':30'+(h<12?' AM':' PM')};
 let day=U.get('date')||ymd(new Date());
 let TRC=null,unsub=null;
 const db=await claude.use('db');
@@ -140,7 +142,7 @@ const pal=st=>CHEER[(+st||0)%CHEER.length];
 const msg=t=>{const m=$('#msg');m.hidden=!t;m.textContent=t||''};
 function sub(){unsub&&unsub();TRC=null;unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));render()}
 sub();
-let lastHr=new Date().getHours();setInterval(()=>{const d=U.get('date')||ymd(new Date());const hr=new Date().getHours();if(hr!==lastHr&&typeof scatter=='function'){lastHr=hr;scatter(hr+1)}if(d!==day){day=d;sub()}else render()},60000);
+let lastHr=Math.floor((new Date().getHours()*60+new Date().getMinutes()-30)/60);setInterval(()=>{const d=U.get('date')||ymd(new Date());const hr=Math.floor((new Date().getHours()*60+new Date().getMinutes()-HOFF)/60);if(hr!==lastHr&&typeof scatter=='function'){lastHr=hr;scatter(hr+1)}if(d!==day){day=d;sub()}else render()},60000);
 addEventListener('resize',()=>render());
 // keep the screen (and the PC) awake while the display is open and visible
 let wake=null;const keepAwake=async()=>{try{if('wakeLock' in navigator&&document.visibilityState=='visible'&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}};
@@ -166,11 +168,11 @@ function render(){
   let rows=(TRC&&TRC.rows)||[];if(CFG.project)rows=rows.filter(r=>r[0]==CFG.project);
   if(CFG.shift)rows=rows.filter(r=>CFG.shift=='2nd'?r[2]>=870:r[2]<870);
   const pulled=TRC&&TRC.pulled?new Date(TRC.pulled):null;
-  // "last hour" = the clock hour before the current one (at 1:08 PM that's 12–1 PM)
+  // "last hour" = the last full half-past hour (at 1:38 PM that's 12:30–1:30 PM)
   const now=new Date();const endMin=day==ymd(now)?now.getHours()*60+now.getMinutes():pulled&&ymd(pulled)==day?pulled.getHours()*60+pulled.getMinutes():(TRC&&TRC.rows&&TRC.rows.length?Math.max(...TRC.rows.map(r=>r[2]))+1:0);
-  const endH=Math.floor(endMin/60),hS=(endH-1)*60,hE=endH*60;const hl=endH>0?hlab(endH-1)+'–'+hlab(endH):'Last hour';
+  const endH=Math.floor((endMin-HOFF)/60),hS=(endH-1)*60+HOFF,hE=endH*60+HOFF;const hl=endH>0?blab(endH-1)+'–'+blab(endH):'Last hour';
   $('#tView').textContent=CFG.view=='hour'?'Last hour · '+hl:'Today · '+D.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
-  $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>Next update on the hour`:(TRC?'From the scan trace upload':'Waiting for the first update');
+  $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>Next update at half past`:(TRC?'From the scan trace upload':'Waiting for the first update');
   const PN={H:'Hubble',P:'Press',E:'Egret'},ORDER=['H','P','E'];
   const by={};for(const [pj,st,m,pg,f] of rows){const key=pj+'|'+st;const o=by[key]||(by[key]={st,p:pj,n:0,h:0,f:0,fh:0});o.n++;o.f+=f;if(m>=hS&&m<hE){o.h++;o.fh+=f}}
   const list=Object.values(by);
@@ -184,7 +186,7 @@ function render(){
   const M=$('#main');
   const secs=ORDER.map(k=>({k,items:list.filter(o=>o.p==k)})).filter(x=>x.items.length);
   const secHead=x=>{const n=x.items.reduce((a,o)=>a+o.n,0),h=x.items.reduce((a,o)=>a+o.h,0);return `<div class="sh ${x.k}"><b>${PN[x.k]}</b><span>${fmt(n)} today · ${fmt(h)} last hour · ${x.items.length} station${x.items.length==1?'':'s'}</span></div>`};
-  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 7 AM.'}</div></div>`}
+  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 7:30 AM.'}</div></div>`}
   else if(CFG.view=='hour'){const mx=Math.max(1,...list.map(o=>o.h));
     const f=fit(list.length+secs.length*1.2,M,7);const hgt=f.h;const top=[...list].sort((a,b)=>b.h-a.h)[0];
     M.innerHTML=`<div class="secs" style="--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px;--shh:${Math.round(Math.max(18,Math.min(hgt*.38,44)))}px">${secs.map(x=>{x.items.sort((a,b)=>b.h-a.h||+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
@@ -193,14 +195,14 @@ function render(){
     M.innerHTML=`<div class="secs" style="--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,120)))}px;--shh:${Math.round(Math.max(18,s*.22))}px">${secs.map(x=>{x.items.sort((a,b)=>+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
       return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="tiles" style="--cols:${f.c};--rows:${r}">${x.items.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('p_tired'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}<div class="h"><span class="st">${esc(o.st)}</span></div>
       <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`).join('')}</div></section>`}).join('')}</div>`}
-  const hb={};for(const r of rows){const h=Math.floor(r[2]/60);if(h<endH)hb[h]=(hb[h]||0)+1}
+  const hb={};for(const r of rows){const h=Math.floor((r[2]-HOFF)/60);if(h<endH)hb[h]=(hb[h]||0)+1}
   const hs=Object.keys(hb).map(Number);const h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
   $('#chLb').textContent='Books per hour'+(CFG.shift?' · '+CFG.shift+' shift':'');
   const WALK=SCREEN=='2'?'p_briefcase':'p_ladder';if(!$('.walker')&&IMG[WALK])$('.chart').insertAdjacentHTML('beforeend',fig(WALK,SCREEN=='2'?'walker rev':'walker'));
   const lastH=hb[endH-1]||0,prevBest=Math.max(0,...Object.entries(hb).filter(([h])=>+h<endH-1).map(([,v])=>v));
   if(pulled&&lastH>0&&lastH>prevBest&&Object.keys(hb).length>1&&lastParty!==day+endH+SCREEN){lastParty=day+endH+SCREEN;party('Best hour of the day! '+fmt(lastH)+' books, '+hl)}
   const champ=[...list].sort((a,b)=>b.h-a.h)[0];
-  $('#bars').innerHTML=tot?[...Array(h1-h0+1)].map((_,i)=>{const h=h0+i,v=hb[h]||0;return `<div class="bar${h==endH-1?' last':''}"><em>${v?fmt(v):''}</em><i style="height:${Math.round(v/mx*100)}%"></i><span>${hlab(h).replace(' ','')}</span></div>`}).join(''):'';
+  $('#bars').innerHTML=tot?[...Array(h1-h0+1)].map((_,i)=>{const h=h0+i,v=hb[h]||0;return `<div class="bar${h==endH-1?' last':''}"><em>${v?fmt(v):''}</em><i style="height:${Math.round(v/mx*100)}%"></i><span>${blab(h).replace(' AM','a').replace(' PM','p')}</span></div>`}).join(''):'';
 }
 })();
 </script>
