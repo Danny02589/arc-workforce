@@ -124,7 +124,7 @@ $('#hfig').innerHTML=fig('p_laptop');
 function scatter(seed){document.querySelectorAll('.deco').forEach(e=>e.remove());const pool=FIGS.filter(n=>n.startsWith('s_')||n=='p_sit');let r=seed;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
   [[3,24],[96,30],[2,48],[97,56],[3,74],[96,80],[30,97],[70,97],[50,14]].forEach(([x,y])=>{const n=pool[Math.floor(rnd()*pool.length)];if(!IMG[n])return;const im=document.createElement('img');im.className='deco';im.src=IMG[n];im.style.left=x+'vw';im.style.top=y+'vh';im.style.transform=`translate(-50%,-50%) rotate(${Math.round(rnd()*30-15)}deg)`;document.body.appendChild(im)})}
 scatter(new Date().getHours()+1);
-const CHEER=['s_hula','s_sweater','s_laptop','s_pencil','s_meditate','s_pour','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_head','s_foot','s_sad','p_sit','p_laptop','s_sleep'];
+const CHEER=['s_hula','s_sweater','s_laptop','s_pencil','s_meditate','s_pour','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_head','s_foot','s_sad','p_sit','p_laptop'];
 const pal=st=>CHEER[(+st||0)%CHEER.length];
 const msg=t=>{const m=$('#msg');m.hidden=!t;m.textContent=t||''};
 function sub(){unsub&&unsub();TRC=null;unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));render()}
