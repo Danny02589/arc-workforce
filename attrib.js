@@ -29,7 +29,8 @@
     return null}
   function work(d,min){return min<DAY_START?{d:addDay(d,-1),m:min+1440}:{d,m:min}}
 
-  const isFail=(proj,status,rej)=>{if(rej)return true;const s=String(status||'');
+  // Only scanner-caused results count: Pages Missing, Weird, Image Quality (not cutting errors, damage or handwriting).
+  const isFail=(proj,status,rej)=>{const s=String(status||'');if(rej)return !s||(/missing|weird|image\s*quality/i.test(s)&&!/low\s*quality\s*original/i.test(s));
     if(/image\s*quality/i.test(s)&&!/low\s*quality\s*original/i.test(s))return true;
     return proj=='P'&&/missing|weird/i.test(s)}; // Hubble and Egret fails come from their QC Rejection Reports
 
