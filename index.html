@@ -183,6 +183,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
   <div class="brand">◆ ARC<span>WORKFORCE</span></div>
   <nav role="tablist">
     <button role="tab" data-v="today" aria-selected="true">Overview</button>
+    <button role="tab" data-v="grid">Attendance</button>
     <button role="tab" data-v="roster">Roster</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
@@ -234,8 +235,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
 .sw input:checked{background:var(--teal)}.sw input:checked::after{left:23px}
 </style>
     <div class="hd">
-      <h1>Week view<small>Attendance by week · changes save automatically</small></h1>
-      <button class="btn" data-back>‹ Overview</button>
+      <h1>Attendance<small>Daily status by employee · changes save automatically</small></h1>
       <div class="wk"><button class="btn" id="gPrev" aria-label="Previous week">‹</button><b id="gRange"></b><button class="btn" id="gNext" aria-label="Next week">›</button></div>
       <button class="btn dark" id="gToday">Today</button>
     </div>
@@ -295,7 +295,6 @@ tr.off td{opacity:.6}
       <button class="btn pri" id="tUpload">Upload scan trace</button>
       <button class="btn" id="dFill">Mark blanks Present</button>
       <button class="btn" id="tCopy">Copy stations from last day</button>
-      <button class="btn" id="tWeek">Week view</button>
     </div>
     <div id="tUna"></div>
     <div class="tw"><table class="t"><thead><tr><th>Employee</th><th>Shift</th><th>Status</th><th>Excused</th><th>Note</th><th>Station</th><th class="n">Books</th><th class="n">Books/hr</th></tr></thead><tbody id="dRows"></tbody></table></div>
@@ -482,7 +481,7 @@ let EMP={}, SCH={}, dayDoc={}, dayUnsub=null;
 const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?' ok':'');clearTimeout(show.t);if(ok)show.t=setTimeout(()=>m.className='msg hidden',4000)};
 
 // ---------- tabs
-const NAVOF={grid:'today',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
+const NAVOF={import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
 const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff'].includes(v))LASTREP=v;$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
@@ -610,7 +609,6 @@ $('#dDate').onchange=subDay;$('#dQ').oninput=renderDaily;
 $('#dPrev').onclick=()=>{$('#dDate').value=addDays($('#dDate').value,-1);subDay()};
 $('#dNext').onclick=()=>{$('#dDate').value=addDays($('#dDate').value,1);subDay()};
 $('#dToday').onclick=()=>{$('#dDate').value=today;subDay()};
-$('#tWeek').onclick=()=>{gWeek=monday($('#dDate').value);subGrid();view('grid')};
 $('#dFill').onclick=async()=>{const date=$('#dDate').value,r=dayDoc.r||{};const blanks=active().filter(e=>(!SHIFT||e.shift==SHIFT)&&!(r[e.k]&&r[e.k].s));
   if(!blanks.length)return show('Everyone listed is already marked.',true);
   const add={};blanks.forEach(e=>add[e.k]={s:'Present',x:false,n:''});
