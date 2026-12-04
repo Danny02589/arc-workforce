@@ -265,7 +265,8 @@ function render(){
   let rows=(TRC&&TRC.rows)||[];if(CFG.project)rows=rows.filter(r=>r[0]==CFG.project);
   if(CFG.shift)rows=rows.filter(r=>CFG.shift=='2nd'?r[2]>=870:r[2]<870);
   const pulled=TRC&&TRC.pulled?new Date(TRC.pulled):null;
-  const endMin=pulled&&ymd(pulled)==day?pulled.getHours()*60+pulled.getMinutes():(TRC&&TRC.rows&&TRC.rows.length?Math.max(...TRC.rows.map(r=>r[2]))+1:0);
+  // "last hour" = the clock hour before the current one (at 1:08 PM that's 12–1 PM)
+  const now=new Date();const endMin=day==ymd(now)?now.getHours()*60+now.getMinutes():pulled&&ymd(pulled)==day?pulled.getHours()*60+pulled.getMinutes():(TRC&&TRC.rows&&TRC.rows.length?Math.max(...TRC.rows.map(r=>r[2]))+1:0);
   const endH=Math.floor(endMin/60),hS=(endH-1)*60,hE=endH*60;const hl=endH>0?hlab(endH-1)+'–'+hlab(endH):'Last hour';
   $('#tView').textContent=CFG.view=='hour'?'Last hour · '+hl:'Today · '+D.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
   $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>Next update on the hour`:(TRC?'From the scan trace upload':'Waiting for the first update');
