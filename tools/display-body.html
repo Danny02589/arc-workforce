@@ -124,7 +124,7 @@ let day=U.get('date')||ymd(new Date());
 let TRC=null,unsub=null;
 const db=await claude.use('db');
 // ---- Smiski figures
-const IMG={};const FIGS=['p_thumbs','p_tired','p_sit','p_peek','p_laptop','p_ladder','p_carry','s_sleep','s_meditate','s_hula','s_sweater','s_laptop','s_pour','s_sad','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_pencil','s_head','s_foot','sheet'];
+const IMG={};const FIGS=['p_briefcase','p_thumbs','p_tired','p_sit','p_peek','p_laptop','p_ladder','p_carry','s_sleep','s_meditate','s_hula','s_sweater','s_laptop','s_pour','s_sad','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_pencil','s_head','s_foot','sheet'];
 await Promise.all(FIGS.map(n=>window.arcAsset(n+'.png').then(u=>IMG[n]=u).catch(()=>{})));
 const fig=(n,c)=>IMG[n]?`<img class="fig ${c||''}" src="${IMG[n]}" alt="">`:'';
 if(IMG.sheet)$('#bgart').style.backgroundImage=`url(${IMG.sheet})`;
@@ -194,7 +194,7 @@ function render(){
   const hb={};for(const r of rows){const h=Math.floor(r[2]/60);if(h<endH)hb[h]=(hb[h]||0)+1}
   const hs=Object.keys(hb).map(Number);const h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
   $('#chLb').textContent='Books per hour'+(CFG.shift?' · '+CFG.shift+' shift':'');
-  if(!$('.walker')&&IMG.p_ladder)$('.chart').insertAdjacentHTML('beforeend',fig('p_ladder','walker'));
+  const WALK=SCREEN=='2'?'p_briefcase':'p_ladder';if(!$('.walker')&&IMG[WALK])$('.chart').insertAdjacentHTML('beforeend',fig(WALK,'walker'));
   const lastH=hb[endH-1]||0,prevBest=Math.max(0,...Object.entries(hb).filter(([h])=>+h<endH-1).map(([,v])=>v));
   if(pulled&&lastH>0&&lastH>prevBest&&Object.keys(hb).length>1&&lastParty!==day+endH+SCREEN){lastParty=day+endH+SCREEN;party('Best hour of the day! '+fmt(lastH)+' books, '+hl)}
   const champ=[...list].sort((a,b)=>b.h-a.h)[0];
