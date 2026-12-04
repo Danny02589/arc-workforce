@@ -23,7 +23,7 @@ for (const d of dates) {
   if (!rows.length) { out.push(d + ': no TXCA scans'); continue; }
   const stn = (rd('data/stn/' + d.slice(0, 7) + '.json')[d] || {}).r || {};
   const res = A.attribute(rows, stn, emp);
-  wr('data/trc/' + d + '.json', { [d]: { date: d, rows, files: ['daily pull ' + today] } });
+  wr('data/trc/' + d + '.json', { [d]: { date: d, rows, files: ['daily pull ' + today], pulled: new Date().toISOString() } });
   const pf = 'data/prod/' + d.slice(0, 7) + '.json', pm = rd(pf);
   pm[d] = { date: d, src: 'trace', r: res.r, u: res.u };
   wr(pf, pm);

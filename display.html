@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARC Scanning floor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>
+/* GitHub storage adapter: gives the app the same db / user / downloads calls it uses inside Claude,
+   but keeps the data as JSON files in a private GitHub repo.
+   Files: data/emp.json, data/sched.json, data/att/YYYY-MM.json, data/prod/YYYY-MM.json */
+(function(){
+  const CFG_KEY='arcwf.cfg';
+  const DEF={owner:'Danny02589',repo:'arc-workforce-data',branch:'main'};
+  const POLL_MS=45000;
+  let cfg=null;try{cfg=JSON.parse(localStorage.getItem(CFG_KEY)||'null')}catch(e){}
+  const api=(p,o={})=>fetch('https://api.github.com/repos/'+cfg.owner+'/'+cfg.repo+'/'+p,{...o,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+cfg.token,'X-GitHub-Api-Version':'2022-11-28',...(o.headers||{})},cache:'no-store'});
+  const b64e=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
+  const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+  const err=(code,message)=>Object.assign(new Error(message),{code,message});
+
+  // ---- file cache with sha
+  const files={}; // path -> {data, sha, at}
+  async function readFile(path,force){const f=files[path];if(f&&!force&&Date.now()-f.at<POLL_MS)return f;
+    const r=await api('contents/'+path+'?ref='+cfg.branch);
+    if(r.status==404){files[path]={data:{},sha:null,at:Date.now()};return files[path]}
+    if(r.status==401||r.status==403)throw err('revoked','GitHub refused the access key ('+r.status+')');
+    if(!r.ok)throw err('unavailable','GitHub read failed ('+r.status+')');
+    const j=await r.json();let data={};
+    if(j.content)data=JSON.parse(b64d(j.content)||'{}');
+    else if(j.download_url||j.git_url){const b=await api('git/blobs/'+j.sha);const bj=await b.json();data=JSON.parse(b64d(bj.content)||'{}')}
+    files[path]={data,sha:j.sha,at:Date.now()};return files[path]}
+  const queues={};
+  const actor=()=>window.ARC_ACTOR||'';
+  const same=(a,b)=>{const c=o=>{if(!o||typeof o!='object')return o;const x={...o};delete x.b;delete x.t;return JSON.stringify(x)};return c(a)===c(b)};
+  // stamp who/when on each changed attendance or station entry
+  function stamp(before,after){const who=actor();if(!who||!after||!after.r)return;const at=new Date().toISOString();
+    for(const [k,v] of Object.entries(after.r)){if(v&&typeof v=='object'&&!same(v,before&&before.r&&before.r[k])){v.b=who;v.t=at}}}
+  function writeFile(path,mutate,msg){const run=async()=>{for(let a=0;a<5;a++){const f=await readFile(path,a>0);const data=structuredClone(f.data);mutate(data);
+      let m=typeof msg=='function'?msg(f.data,data):msg;m=(actor()?'['+actor()+'] ':'')+(m||('Update '+path));if(m.length>900)m=m.slice(0,897)+'…';
+      const r=await api('contents/'+path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:m,content:b64e(JSON.stringify(data)),branch:cfg.branch,...(f.sha?{sha:f.sha}:{})})});
+      if(r.ok){const j=await r.json();files[path]={data,sha:j.content.sha,at:Date.now()};notify(path);return}
+      if(r.status==409||r.status==422){await new Promise(z=>setTimeout(z,300+Math.random()*700));continue}
+      if(r.status==401||r.status==403)throw err('revoked','GitHub refused the save ('+r.status+'). Check this PC\'s access key.');
+      throw err('unavailable','GitHub save failed ('+r.status+')')}
+    throw err('unavailable','Too many people saving at once. Try again.')};
+    const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
+
+  // ---- path mapping
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
+  const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
+  const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
+
+  // ---- listeners
+  const listeners=new Set();
+  function notify(path){for(const l of listeners)if(l.paths().includes(path))l.fire()}
+  setInterval(async()=>{if(document.hidden)return;const ps=new Set();for(const l of listeners)l.paths().forEach(p=>ps.add(p));
+    for(const p of ps){const old=files[p]&&files[p].sha;try{const f=await readFile(p,true);if(f.sha!==old)notify(p)}catch(e){}}},POLL_MS);
+
+  function docRef(path){const [col,id]=path.split('/');const fp=fileFor(col,id);
+    const st=['att','stn'].includes(col);
+    const desc=verb=>(b,a)=>{try{if(window.arcDescribe){const t=window.arcDescribe(col,id,b[id],a[id]);if(t)return t}}catch(e){}return verb+' '+path};
+    return {id,path,
+      async get(){const f=await readFile(fp);return snapDoc(id,f.data[id]??null)},
+      set(o){return writeFile(fp,d=>{const b=d[id];d[id]=structuredClone(o);if(st)stamp(b,d[id])},desc('Set'))},
+      async update(o){const f=await readFile(fp,true);if(f.data[id]==null)throw err('invalid_argument','Document does not exist');return writeFile(fp,d=>{if(d[id]==null)throw err('invalid_argument','Document does not exist');const b=structuredClone(d[id]);merge(d[id],structuredClone(o));if(st)stamp(b,d[id])},desc('Update'))},
+      delete(){return writeFile(fp,d=>{delete d[id]},desc('Delete'))},
+      onSnapshot(next,error){const l={paths:()=>[fp],fire:async()=>{try{next(await this.get())}catch(e){error&&error(e)}}};l.fire=l.fire.bind(this);listeners.add(l);l.fire();return()=>listeners.delete(l)},
+      collection(){throw err('invalid_argument','Subcollections are not supported')}}}
+  function query(col,filters){const q={
+      where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
+      paths(){if(col=='emp'||col=='sched'||col=='usr')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+        for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
+        return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
+      async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
+          if(filters.every(([fl,op,v])=>{const x=d[fl];return op=='>='?x>=v:op=='<='?x<=v:op=='>'?x>v:op=='<'?x<v:op=='=='?x==v:op=='!='?x!=v:true}))out.push(snapDoc(id,d))}}
+        out.sort((a,b)=>a.id<b.id?-1:1);return {docs:out,size:out.length,empty:!out.length,docChanges:()=>[],metadata:{fromCache:false,hasPendingWrites:false}}},
+      onSnapshot(next,error){const l={paths:q.paths,fire:async()=>{try{next(await q.get())}catch(e){error&&error(e)}}};listeners.add(l);l.fire();return()=>listeners.delete(l)},
+      doc(id){return docRef(col+'/'+(id||('n'+Date.now().toString(36))))},
+      async add(o){const r=docRef(col+'/n'+Date.now().toString(36));await r.set(o);return r}};return q}
+  const db={doc:docRef,collection:c=>query(c,[])};
+  const user={isOwner:async()=>true,canEdit:async()=>true,can:async()=>true,id:async()=>cfg&&cfg.owner,me:async()=>({id:cfg&&cfg.owner,name:''})};
+  const downloads={async save({filename,data}){const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return {status:'saved'}}};
+
+  // ---- connect screen
+  function connectScreen(msg){const d=document.createElement('div');d.id='ghc';d.innerHTML=`<style>#ghc{position:fixed;inset:0;background:#111C2D;display:grid;place-items:center;z-index:99;font-family:"Open Sans",system-ui,sans-serif}#ghc form{background:#fff;color:#1F2A37;border-radius:14px;padding:24px;width:min(440px,92vw);display:grid;gap:10px}#ghc h2{margin:0;font-size:22px}#ghc input{border:1px solid #cfd8e3;border-radius:8px;padding:9px 10px;font-size:15px}#ghc button{background:#2F6BE8;color:#fff;border:0;border-radius:8px;padding:10px;font-weight:700;font-size:15px;cursor:pointer}#ghc p{margin:0;font-size:13px;color:#6B7785}#ghc .e{color:#b3172d;font-weight:600}</style>
+      <form><h2>◆ ARC Workforce</h2><p>Connect this PC to the attendance data. You only do this once per PC.</p>
+      <label><p>Access key</p><input name="t" type="password" autocomplete="off" required placeholder="github_pat_…"></label>
+      <details><summary style="font-size:13px;color:#6B7785;cursor:pointer">Data location</summary><label><p>Owner</p><input name="o" value="${(cfg&&cfg.owner)||DEF.owner}"></label><label><p>Data repo</p><input name="r" value="${(cfg&&cfg.repo)||DEF.repo}"></label></details>
+      ${msg?`<p class="e"></p>`:''}<button>Connect</button><p>Ask the app owner for an access key. It only opens the ARC attendance data.</p></form>`;
+    document.body.appendChild(d);if(msg)d.querySelector('.e').textContent=msg;
+    d.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const f=ev.target;const c={owner:f.o.value.trim(),repo:f.r.value.trim(),branch:'main',token:f.t.value.trim()};
+      const r=await fetch('https://api.github.com/repos/'+c.owner+'/'+c.repo,{headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});
+      if(!r.ok){d.remove();return connectScreen('That key could not open '+c.owner+'/'+c.repo+' ('+r.status+').')}
+      try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(e){}location.reload()}}
+  window.arcCommits=async(page=1,path)=>{const r=await api('commits?per_page=100&page='+page+(path?'&path='+encodeURIComponent(path):''));if(!r.ok)throw err('unavailable','GitHub history failed ('+r.status+')');return (await r.json()).map(c=>({sha:c.sha,msg:c.commit.message,at:c.commit.author.date,author:c.commit.author.name}))};
+  window.arcDisconnect=()=>{try{localStorage.removeItem(CFG_KEY)}catch(e){}location.reload()};
+  const ready=cfg&&cfg.token?Promise.resolve(true):new Promise(()=>{document.addEventListener('DOMContentLoaded',()=>connectScreen())});
+  window.claude={use:async n=>{await ready;return n=='db'?db:n=='user'?user:n=='downloads'?downloads:null}};
+})();
+
+</script></head><body>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--card:#131d30;--ink:#eef3f9;--mut:#8fa0b6;--line:#22314a;--g:#2BBF9F;--r:#ff6b7d;--b:#5b9bff;--y:#ffc857}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.3 "Open Sans",system-ui,sans-serif;overflow:hidden}
+.wrap{display:grid;grid-template-rows:auto auto 1fr auto;height:100vh;padding:2vh 2vw;gap:1.6vh}
+header{display:flex;align-items:baseline;gap:2vw}
+header h1{margin:0;font-size:clamp(22px,3vw,44px);font-weight:800;letter-spacing:-.01em}
+header .sub{color:var(--mut);font-size:clamp(13px,1.3vw,20px)}
+header .upd{margin-left:auto;color:var(--mut);font-size:clamp(12px,1.2vw,18px);text-align:right}
+header .upd b{color:var(--ink)}
+.kpi{display:grid;grid-template-columns:repeat(5,1fr);gap:1.2vw}
+.kpi div{background:var(--card);border-radius:14px;padding:1.4vh 1.2vw}
+.kpi b{display:block;font-size:clamp(26px,3.6vw,60px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--mut);font-size:clamp(11px,1vw,16px);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.kpi .hr b{color:var(--g)}.kpi .qc b{color:var(--r)}
+.tiles{display:grid;grid-template-columns:repeat(var(--cols,6),1fr);grid-auto-rows:minmax(0,1fr);gap:1vh 1vw;overflow:hidden;min-height:0}
+.t{background:var(--card);border-radius:14px;padding:1vh 1vw;border-top:5px solid var(--b);display:grid;gap:.3vh;align-content:center;max-height:24vh;overflow:hidden}
+.t.H{border-top-color:#b18cff}
+.t .h{display:flex;align-items:baseline;gap:8px}
+.t .st{font-size:clamp(20px,2.2vw,36px);font-weight:800;font-variant-numeric:tabular-nums}
+.t .pj{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.06em}
+.t .nm{color:var(--mut);font-size:clamp(12px,1vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.2em}
+.t .n{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.t .n div b{display:block;font-size:clamp(18px,2vw,34px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.t .n div span{font-size:clamp(10px,.8vw,13px);color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.t .n .hr b{color:var(--g)}.t .n .qc b{color:var(--mut)}.t .n .qc.bad b{color:var(--r)}
+.t.idle{opacity:.45}
+.chart{background:var(--card);border-radius:14px;padding:1.2vh 1.2vw;display:grid;grid-template-columns:auto 1fr;gap:1vw;align-items:end}
+.chart .lb{color:var(--mut);font-size:clamp(11px,1vw,15px);font-weight:700;text-transform:uppercase;letter-spacing:.06em;align-self:center}
+.bars{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;height:9vh;align-items:end}
+.bar{display:grid;grid-template-rows:auto 1fr auto;height:100%;text-align:center;font-size:clamp(10px,.85vw,14px);color:var(--mut)}
+.bar i{display:block;background:var(--b);border-radius:4px 4px 0 0;align-self:end}
+.bar.last i{background:var(--g)}.bar em{font-style:normal;color:var(--ink);font-weight:700}
+.msg{position:fixed;inset:auto 2vw 2vh auto;background:#3b2f10;color:var(--y);padding:10px 14px;border-radius:10px;font-weight:600}
+.empty{grid-column:1/-1;color:var(--mut);font-size:clamp(16px,1.6vw,26px);padding:6vh 0;text-align:center}
+</style>
+<div class="wrap">
+  <header><h1>◆ Scanning floor</h1><span class="sub" id="sub"></span><span class="upd" id="upd"></span></header>
+  <div class="kpi" id="kpi"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="chart"><span class="lb">Books per hour</span><div class="bars" id="bars"></div></div>
+</div>
+<div class="msg" id="msg" hidden></div>
+<script src="attrib.js"></script>
+<script>
+(async()=>{
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString();
+const P=new URLSearchParams(location.search);const SHIFT=P.get('shift')||'';const PROJ=(P.get('project')||'').toUpperCase().slice(0,1);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
+let day=P.get('date')||ymd(new Date());
+let EMP={},TRC=null,STN={},unsub=[];
+const db=await claude.use('db');
+const msg=t=>{const m=$('#msg');m.hidden=!t;m.textContent=t||''};
+db.collection('emp').onSnapshot(s=>{EMP={};s.docs.forEach(d=>EMP[d.id]=d.data());render()},()=>{});
+function sub(){unsub.forEach(u=>u());TRC=null;STN={};
+  unsub=[db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;render()},e=>msg('Could not load scans: '+e.message)),
+         db.doc('stn/'+day).onSnapshot(s=>{STN=s.exists?(s.data().r||{}):{};render()},()=>{})];render()}
+sub();
+// roll over to the new day after midnight, and re-render each minute so the "last hour" label stays right
+setInterval(()=>{const d=P.get('date')||ymd(new Date());if(d!==day){day=d;sub()}else render()},60000);
+function render(){
+  const D=new Date(day+'T12:00:00');$('#sub').textContent=D.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})+(SHIFT?' · '+SHIFT+' shift':'')+(PROJ?' · '+(PROJ=='H'?'Hubble':'Press'):'');
+  let rows=(TRC&&TRC.rows)||[];if(PROJ)rows=rows.filter(r=>r[0]==PROJ);
+  if(SHIFT)rows=rows.filter(r=>SHIFT=='2nd'?r[2]>=870:r[2]<870);
+  // "last hour" = the last full clock hour covered by the latest pull
+  const pulled=TRC&&TRC.pulled?new Date(TRC.pulled):null;
+  let endMin=pulled&&ymd(pulled)==day?pulled.getHours()*60+pulled.getMinutes():rows.length?Math.max(...rows.map(r=>r[2])):0;
+  const endH=Math.floor(endMin/60),hS=(endH-1)*60,hE=endH*60;
+  $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>Next update on the hour`:(TRC?'From the scan trace upload':'Waiting for the first update (8 AM)');
+  const by={};for(const [pj,st,m,pg,f] of rows){const o=by[st]||(by[st]={st,pj:{},n:0,h:0,f:0,fh:0,pg:0,last:0});o.pj[pj]=(o.pj[pj]||0)+1;o.n++;o.pg+=pg;o.f+=f;if(m>=hS&&m<hE){o.h++;o.fh+=f}o.last=Math.max(o.last,m)}
+  const tot=rows.length,lh=rows.filter(r=>r[2]>=hS&&r[2]<hE).length,qc=rows.filter(r=>r[4]).length,P_=rows.filter(r=>r[0]=='P').length;
+  const hl=endH>0?hlab(endH-1)+'–'+hlab(endH):'Last hour';
+  $('#kpi').innerHTML=[[fmt(tot),'Books today'],[fmt(lh),'Last hour · '+hl,'hr'],[fmt(qc),'QC errors today','qc'],[fmt(P_),'Press'],[fmt(tot-P_),'Hubble']].map(([b,s,c])=>`<div class="${c||''}"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
+  // who is on each station (station board), current shift first
+  const names={};const nowMin=new Date().getHours()*60;
+  for(const [k,a] of Object.entries(STN)){const e=EMP[k];if(!e||!a)continue;if(SHIFT&&e.shift!==SHIFT)continue;
+    for(const st of [a.st,a.st2].filter(Boolean)){(names[st]=names[st]||[]).push({n:e.name.split(' ')[0]+' '+(e.name.split(' ').slice(-1)[0]||'').slice(0,1)+'.',on:(e.shift=='2nd')==(nowMin>=870)})}}
+  const list=Object.values(by).sort((a,b)=>+a.st-+b.st);$('#tiles').style.setProperty('--cols',Math.max(4,Math.ceil(Math.sqrt(list.length*1.9))));
+  $('#tiles').innerHTML=list.length?list.map(o=>{const pj=Object.keys(o.pj).sort((a,b)=>o.pj[b]-o.pj[a])[0];const nm=(names[o.st]||[]).sort((a,b)=>b.on-a.on).map(x=>x.n).join(' / ');
+    return `<div class="t ${pj}${o.h?'':' idle'}"><div class="h"><span class="st">${esc(o.st)}</span><span class="pj">${pj=='H'?'HUBBLE':'PRESS'}</span></div><div class="nm">${esc(nm)}</div>
+    <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmt(o.h)}</b><span>Last hr</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`}).join('')
+    :`<div class="empty">${TRC?'No scans yet today.':'No scan numbers for today yet. The first update comes in at 8 AM.'}</div>`;
+  // hourly bars from 5 AM to the last hour with data
+  const hb={};for(const r of rows){const h=Math.floor(r[2]/60);hb[h]=(hb[h]||0)+1}
+  const hs=Object.keys(hb).map(Number).filter(h=>h<endH);const h0=Math.min(5,...hs),h1=Math.max(endH-1,h0);const mx=Math.max(1,...Object.values(hb));
+  $('#bars').innerHTML=tot?[...Array(h1-h0+1)].map((_,i)=>{const h=h0+i,v=hb[h]||0;return `<div class="bar${h==endH-1?' last':''}"><em>${v?fmt(v):''}</em><i style="height:${Math.round(v/mx*100)}%"></i><span>${hlab(h).replace(' ','')}</span></div>`}).join(''):'';
+}
+})();
+</script>
+
+</body></html>
