@@ -241,6 +241,9 @@ function sub(){unsub&&unsub();TRC=null;unsub=db.doc('trc/'+day).onSnapshot(s=>{T
 sub();
 let lastHr=new Date().getHours();setInterval(()=>{const d=U.get('date')||ymd(new Date());const hr=new Date().getHours();if(hr!==lastHr&&typeof scatter=='function'){lastHr=hr;scatter(hr+1)}if(d!==day){day=d;sub()}else render()},60000);
 addEventListener('resize',()=>render());
+// keep the screen (and the PC) awake while the display is open and visible
+let wake=null;const keepAwake=async()=>{try{if('wakeLock' in navigator&&document.visibilityState=='visible'&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}};
+keepAwake();document.addEventListener('visibilitychange',keepAwake);addEventListener('click',keepAwake);setInterval(keepAwake,60000);
 let mvT;addEventListener('mousemove',()=>{document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(()=>document.body.classList.remove('mv'),3000)});
 const openSet=()=>{const f=$('#setF');for(const n of ['view','shift','project'])f.querySelector(`input[name=${n}][value="${CFG[n]}"]`).checked=true;$('#setT').textContent='Display settings · screen '+SCREEN;$('#set').hidden=false};
 $('#gear').onclick=openSet;addEventListener('keydown',e=>{if((e.key=='s'||e.key=='S')&&$('#set').hidden)openSet();if(e.key=='Escape')$('#set').hidden=true});
