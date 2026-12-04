@@ -183,7 +183,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
   <div class="brand">◆ ARC<span>WORKFORCE</span></div>
   <nav role="tablist">
     <button role="tab" data-v="today" aria-selected="true">Overview</button>
-    <button role="tab" data-v="roster">People</button>
+    <button role="tab" data-v="roster">Roster</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
   <div class="navh">Coming soon</div>
@@ -415,7 +415,7 @@ tr.off td{opacity:.6}
   </section>
 
   <section id="v-roster" class="panel hidden">
-    <div class="hd"><h1>People<small>Roster, shifts and setup · click someone for their history</small></h1></div>
+    <div class="hd"><h1>Roster<small>Employees and shifts · click someone for their history</small></h1></div>
     <div class="bar">
       <label>Search<input id="eQ" placeholder="Name, ID, username"></label>
       <label>Show<select id="eAct"><option value="1">Active</option><option value="0">Inactive</option><option value="">Everyone</option></select></label>
@@ -425,7 +425,7 @@ tr.off td{opacity:.6}
       <button class="btn dl" id="eXls">Export to Excel</button>
     </div>
     <div class="stats" id="eStats"></div>
-    <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>ID</th><th>Agency</th><th>Shift</th><th>Username</th><th>Phone</th><th>Status</th><th>Setup</th></tr></thead><tbody id="eRows"></tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>ID</th><th>Agency</th><th>Shift</th><th>Username</th><th>Phone</th><th>Status</th></tr></thead><tbody id="eRows"></tbody></table></div>
   </section>
 </main>
 </div>
@@ -813,8 +813,8 @@ const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct')
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
   if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}
   const list=all.filter(e=>(a===''||String(+!!e.active)==a)&&(!sh||e.shift==sh)&&(!ag||e.agency==ag)&&(!q||[e.name,e.empId,e.username,e.email].join(' ').toLowerCase().includes(q))).sort((x,y)=>x.name.localeCompare(y.name));
-  const act=all.filter(e=>e.active);$('#eStats').innerHTML=[['Active',act.length],['1st shift',act.filter(e=>e.shift=='1st').length],['2nd shift',act.filter(e=>e.shift=='2nd').length],['Inactive',all.length-act.length],['Not set up',act.filter(e=>!e.setup).length]].map(([x,y])=>`<div><b>${y}</b><span>${x}</span></div>`).join('');
-  $('#eRows').innerHTML=list.map(e=>`<tr class="click" data-k="${esc(e.k)}"><td><b>${esc(e.name)}</b></td><td>${esc(e.empId)}</td><td>${esc(e.agency)}</td><td>${esc(e.shift)}</td><td class="dim">${esc(e.username)}</td><td class="dim" style="white-space:nowrap">${esc(e.phone)}</td><td><span class="${e.active?'pill s-Present':'pill s-off'}">${e.active?'Active':'Inactive'}</span></td><td class="dim">${[e.onboarded&&'Onboarded',e.whitelisted&&'Whitelisted',e.setup&&'Setup'].filter(Boolean).join(' · ')}</td></tr>`).join('')||'<tr><td colspan="8" class="dim">No one matches.</td></tr>'};
+  const act=all.filter(e=>e.active);$('#eStats').innerHTML=[['Active',act.length],['1st shift',act.filter(e=>e.shift=='1st').length],['2nd shift',act.filter(e=>e.shift=='2nd').length],['Pending account setup',act.filter(e=>!e.setup).length]].map(([x,y])=>`<div><b>${y}</b><span>${x}</span></div>`).join('');
+  $('#eRows').innerHTML=list.map(e=>`<tr class="click" data-k="${esc(e.k)}"><td><b>${esc(e.name)}</b></td><td>${esc(e.empId)}</td><td>${esc(e.agency)}</td><td>${esc(e.shift)}</td><td class="dim">${esc(e.username)}</td><td class="dim" style="white-space:nowrap">${esc(e.phone)}</td><td><span class="${e.active?'pill s-Present':'pill s-off'}">${e.active?'Active':'Inactive'}</span></td></tr>`).join('')||'<tr><td colspan="7" class="dim">No one matches.</td></tr>'};
 ['#eQ','#eAct','#eShift','#eAg'].forEach(s=>$(s).addEventListener(s=='#eQ'?'input':'change',renderRoster));
 let editK=null;
 const openEmp=k=>{editK=k;const e=k?EMP[k]:{active:true,shift:'1st'};const f=$('#eForm');$('#eTitle').textContent=k?e.name:'Add employee';
