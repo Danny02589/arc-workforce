@@ -177,7 +177,7 @@ function render(){
   const active=new Set(list.filter(o=>o.h).map(o=>o.st)).size;
   $('#kpi').innerHTML=(CFG.view=='hour'
     ?[[fmt(lh),'Books last hour','hr'],[fmt(active),'Stations scanning'],[active?fmt(Math.round(lh/active)):'—','Avg per station'],[fmt(qh),'QC errors last hour','qc']]
-    :[[fmt(tot),'Books today'],[fmt(lh),'Last hour · '+hl,'hr'],[fmt(qc),'QC errors today','qc'],...(CFG.project?[]:ORDER.map(k=>[fmt(pc[k]),PN[k],'pj'+k]))])
+    :[[fmt(tot),'Books today'],[fmt(lh),'Last hour · '+hl,'hr'],[fmt(qc),'QC errors today'+(CFG.shift?' · '+CFG.shift+' shift':' · 1st '+rows.filter(r=>r[4]&&r[2]<870).length+' · 2nd '+rows.filter(r=>r[4]&&r[2]>=870).length),'qc'],...(CFG.project?[]:ORDER.map(k=>[fmt(pc[k]),PN[k],'pj'+k]))])
     .map(([b,s,c])=>`<div class="${c||''}"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
   const M=$('#main');
   const secs=ORDER.map(k=>({k,items:list.filter(o=>o.p==k)})).filter(x=>x.items.length);
