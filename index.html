@@ -595,7 +595,7 @@ const renderDaily=()=>{
   $('#dStats').innerHTML=[[`${c.here} / ${all.length}`,'Here','big'],[c.L,'Late'],[c.A,'Absent / no call'],[c.VO,'Vacation / OFF'],[c.none,'Not marked'],[books?fmt(books):'—','Books scanned'],[mins?(books/(mins/60)).toFixed(1):'—','Books / hr'],[unaN?fmt(unaN):'0','Unassigned books']]
     .map(([b,a,k])=>`<div class="${k||''}"><b>${b}</b><span>${a}</span></div>`).join('');
   $('#dAg').innerHTML=Object.entries(ag).sort((a,b)=>b[1].n-a[1].n).map(([a,o])=>`<span>${esc(a)} <b>${o.h}/${o.n}</b></span>`).join('');
-  $('#tUna').innerHTML=una.length?`<div class="una"><b>${fmt(unaN)} books have no one on their station.</b> Put the right person on that station below (use ⋯ for times) and the numbers update by themselves.<br>${una.sort((a,b)=>b[1].n-a[1].n).map(([st,o])=>`<span>Station ${esc(st)} · ${o.n} books · ${esc(hm12(o.fs))}–${esc(hm12(o.ls))}</span>`).join('')}</div>`:'';
+  $('#tUna').innerHTML=false&&una.length?`<div class="una"><b>${fmt(unaN)} books have no one on their station.</b> Put the right person on that station below (use ⋯ for times) and the numbers update by themselves.<br>${una.sort((a,b)=>b[1].n-a[1].n).map(([st,o])=>`<span>Station ${esc(st)} · ${o.n} books · ${esc(hm12(o.fs))}–${esc(hm12(o.ls))}</span>`).join('')}</div>`:'';
   const dis=canWrite?'':' disabled';
   $('#dRows').innerHTML=list.map(e=>{const v=r[e.k]||{},a=sr[e.k]||{},p=pr[e.k];const off=OFFS.includes(v.s);const sp=schedFor(e.k,date);const b=p?(p.pb||0)+(p.hb||0)+(p.eb||0):0;
     return `<tr data-k="${esc(e.k)}" class="${off?'off':''}"><td class="nm">${esc(e.name)}<small>${esc(e.agency||'')}${sp?' · starts '+esc(fmtMin(toMin(sp))):''}</small></td><td>${esc(e.shift)}</td>
