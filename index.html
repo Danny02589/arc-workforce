@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -82,7 +82,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -152,6 +152,10 @@ textarea{min-height:90px;width:100%}
 .note{font-size:12px;color:var(--mut)}
 .msg{padding:10px 14px;border-radius:8px;background:var(--pk);color:var(--pki);margin-bottom:12px;font-weight:600}
 .msg.ok{background:light-dark(#C6EFCE,#173d24);color:var(--gd)}
+.trm td,.trm th{text-align:center}.trm td:first-child,.trm th:first-child{text-align:left;white-space:nowrap}
+.tc{display:inline-block;min-width:88px;white-space:nowrap;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:700;background:light-dark(#eef1f5,#223047);color:var(--mut);cursor:pointer;user-select:none}
+.tc.T{background:light-dark(#C6EFCE,#173d24);color:var(--gd)}.tc.I{background:light-dark(#FFEB9C,#4a3c10);color:var(--warn)}.tc.N{background:var(--pk);color:var(--pki)}
+.note .tc{min-width:0;cursor:default}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
 .stats b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -195,11 +199,11 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="today" aria-selected="true">Overview</button>
     <button role="tab" data-v="grid">Attendance</button>
     <button role="tab" data-v="roster">Roster</button>
+    <button role="tab" data-v="train">Training</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
   <div class="navh">Coming soon</div>
   <nav class="soon" role="tablist">
-    <button role="tab" data-v="soon" data-t="Training">Training</button>
     <button role="tab" data-v="soon" data-t="Quality">Quality</button>
     <button role="tab" data-v="soon" data-t="Box search">Box search</button>
     <button role="tab" data-v="soon" data-t="Safety">Safety</button>
@@ -332,6 +336,19 @@ tr.off td{opacity:.6}
       <p class="note">Only TXCA stations are counted. A work day runs 4:00 AM to 4:00 AM. Fails: image-quality on both projects, missing/weird pages on Press. Hubble fails from the QC Rejection Report and book values come from the daily automatic pull.</p>
     </div>
     <div id="xPrev" style="margin-top:14px"></div>
+  </section>
+
+  <section id="v-train" class="panel hidden">
+    <div class="hd"><h1>Training<small>Who can work each department · click a cell to change it · active employees only</small></h1></div>
+    <div class="bar">
+      <label>Search<input id="tQ" placeholder="Name or ID"></label>
+      <label>Shift<select id="tShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
+      <label>Show<select id="tNeed"><option value="">Everyone</option><option value="N">Needs training in something</option><option value="I">In training</option><option value="T">Fully trained</option></select></label>
+      <button class="btn dl" id="tXls">Export to Excel</button>
+    </div>
+    <div class="stats" id="tStats"></div>
+    <div class="scroll"><table class="trm"><thead><tr id="tHead"></tr></thead><tbody id="tRows"></tbody></table></div>
+    <p class="note"><span class="tc T">Trained</span> <span class="tc I">In training</span> <span class="tc N">Needs training</span> <span class="tc">Not set</span> · Click a cell to cycle Needs → In training → Trained.</p>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -515,7 +532,7 @@ const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return ymd(d)};
 const today=ymd(new Date());
 const cls=s=>'pill s-'+String(s||'').replace(/\s+/g,'-');
 let db=null, user=null, downloads=null, canWrite=false, isOwner=false;
-let EMP={}, SCH={}, dayDoc={}, dayUnsub=null;
+let EMP={}, SCH={}, TRN={}, dayDoc={}, dayUnsub=null;
 const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?' ok':'');clearTimeout(show.t);if(ok)show.t=setTimeout(()=>m.className='msg hidden',4000)};
 
 // ---------- tabs
@@ -523,7 +540,7 @@ const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'repo
 const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -845,6 +862,21 @@ $('#sXls').onclick=async()=>{if(!ST)return;await loadXLSX();const r=o=>{const d=
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'By agency');save(`Staffing by agency ${ST.from}${ST.from==ST.to?'':' to '+ST.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 
 // ---------- ROSTER
+const TDEP=[['sort','Sort'],['inventory','Inventory'],['cut','Cut'],['index','Index'],['scan','Scan'],['rescan','Rescan'],['qc','QC / Disposal']],TLBL={T:'Trained',I:'In training',N:'Needs training'};
+const renderTrain=()=>{if(!$('#tRows'))return;const q=$('#tQ').value.trim().toLowerCase(),sh=$('#tShift').value,nd=$('#tNeed').value;
+  $('#tHead').innerHTML='<th>Name</th><th>Shift</th>'+TDEP.map(d=>'<th>'+d[1]+'</th>').join('');
+  const all=Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
+  const val=(e,d)=>(TRN[e.k]||{})[d]||'';
+  const rows=all.filter(e=>(!sh||e.shift==sh)&&(!q||(e.name+' '+(e.empId||'')).toLowerCase().includes(q))&&(!nd||(nd=='T'?TDEP.every(d=>val(e,d[0])=='T'):TDEP.some(d=>val(e,d[0])==nd))));
+  $('#tStats').innerHTML=[['People',all.length],['Fully trained',all.filter(e=>TDEP.every(d=>val(e,d[0])=='T')).length],['In training',all.filter(e=>TDEP.some(d=>val(e,d[0])=='I')).length],['Need training',all.filter(e=>TDEP.some(d=>val(e,d[0])=='N')).length],['Not set yet',all.filter(e=>!TRN[e.k]).length]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+  $('#tRows').innerHTML=rows.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.shift||'')}</td>`+TDEP.map(d=>{const v=val(e,d[0]);return `<td><span class="tc ${v}" data-k="${e.k}" data-d="${d[0]}" role="button" tabindex="0" title="${esc(stampTip(TRN[e.k]))}">${TLBL[v]||'Not set'}</span></td>`}).join('')+'</tr>').join('')||'<tr><td colspan="9" class="dim">No one matches.</td></tr>'};
+const cycleTrain=async el=>{const k=el.dataset.k,d=el.dataset.d,cur=(TRN[k]||{})[d]||'',nx={'':'N',N:'I',I:'T',T:'N'}[cur]||'N';
+  const doc={...(TRN[k]||{k}),k,[d]:nx};TRN[k]=doc;renderTrain();try{await db.doc('trn/'+k).set(doc)}catch(e){show('Could not save: '+e.message)}};
+$('#tRows').addEventListener('click',e=>{const el=e.target.closest('.tc[data-k]');if(el)cycleTrain(el)});
+$('#tRows').addEventListener('keydown',e=>{const el=e.target.closest('.tc[data-k]');if(el&&(e.key=='Enter'||e.key==' ')){e.preventDefault();cycleTrain(el)}});
+['tQ','tShift','tNeed'].forEach(i=>$('#'+i).addEventListener('input',renderTrain));
+$('#tXls').onclick=async()=>{await loadXLSX();const all=Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));const aoa=[['Employee','NGTeco ID','Shift'].concat(TDEP.map(d=>d[1]))].concat(all.map(e=>[e.name,e.empId||'',e.shift||''].concat(TDEP.map(d=>TLBL[(TRN[e.k]||{})[d[0]]]||''))));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Training');save('Training matrix '+today+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
   if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}
@@ -953,6 +985,7 @@ window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
   if(col=='emp'){if(!b)return 'Roster: added '+(a&&a.name);if(!a)return 'Roster: removed '+b.name;
     const f=Object.keys({...b,...a}).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>k+' '+(b[k]??'—')+' → '+(a[k]??'—'));return 'Roster: '+a.name+(f.length?' · '+f.join(', '):'')}
   if(col=='usr'){if(!b)return 'Users: added '+a.name+' ('+ROLE[a.role]+')';const f=[];if(a.role!==b.role)f.push('role '+ROLE[b.role]+' → '+ROLE[a.role]);if(a.pin!==b.pin)f.push('PIN changed');if(a.active!==b.active)f.push(a.active===false?'turned off':'turned on');return 'Users: '+a.name+(f.length?' · '+f.join(', '):'')}
+  if(col=='trn'){const e=a||b;const f=TDEP.filter(d=>(b&&b[d[0]])!==(a&&a[d[0]])).map(d=>d[1]+' '+(TLBL[b&&b[d[0]]]||'not set')+' → '+(TLBL[a&&a[d[0]]]||'not set'));return 'Training: '+nm(e.k)+(f.length?' · '+f.join(', '):'')}
   if(col=='sched'){const s=a||b;return 'Schedule: '+nm(s.emp)+' '+s.day+' '+((b&&b.start)||'—')+' → '+((a&&a.start)||'—')}
   if(col=='prod')return 'Production '+fmtD(id)+' recalculated';
   if(col=='trc')return 'Scan trace '+fmtD(id)+' saved ('+fmt(((a&&a.rows)||[]).length)+' books)';
@@ -982,10 +1015,11 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   isOwner=true;canWrite=false;await startAccounts();
   db.collection('emp').onSnapshot(s=>{clearTimeout(t);EMP={};s.docs.forEach(d=>EMP[d.id]=d.data());
     if(!s.docs.length&&!s.metadata.fromCache&&isOwner)$('#seedBox').classList.remove('hidden');
-    renderRoster();renderDaily();renderGrid()},e=>show('Roster unavailable: '+e.message));
+    renderRoster();renderDaily();renderGrid();renderTrain()},e=>show('Roster unavailable: '+e.message));
+  db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>
