@@ -129,7 +129,8 @@ let TRC=null,unsub=null;
 const db=await claude.use('db');
 // ---- Smiski figures
 const IMG={};const FIGS=['p_briefcase','p_thumbs','p_tired','p_sit','p_peek','p_laptop','p_ladder','p_carry','s_sleep','s_meditate','s_hula','s_sweater','s_laptop','s_pour','s_sad','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_pencil','s_head','s_foot','sheet'];
-await Promise.all(FIGS.map(n=>window.arcAsset(n+'.png').then(u=>IMG[n]=u).catch(()=>{})));
+const SMISKI=false; // set true to bring the Smiskis back
+if(SMISKI)await Promise.all(FIGS.map(n=>window.arcAsset(n+'.png').then(u=>IMG[n]=u).catch(()=>{})));
 const fig=(n,c)=>IMG[n]?`<img class="fig ${c||''}" src="${IMG[n]}" alt="">`:'';
 if(IMG.sheet)$('#bgart').style.backgroundImage=`url(${IMG.sheet})`;
 $('#hfig').innerHTML=fig('p_laptop');
