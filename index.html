@@ -344,6 +344,7 @@ tr.off td{opacity:.6}
       <label>Search<input id="tQ" placeholder="Name or ID"></label>
       <label>Shift<select id="tShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
       <label>Show<select id="tNeed"><option value="">Everyone</option><option value="N">Needs training in something</option><option value="I">In training</option><option value="T">Fully trained</option></select></label>
+      <label>Sort<select id="tSort"><option value="az">Name (A–Z)</option><option value="za">Name (Z–A)</option><option value="most">Most trained first</option><option value="least">Least trained first</option></select></label>
       <button class="btn dl" id="tXls">Export to Excel</button>
     </div>
     <div class="stats" id="tStats"></div>
@@ -867,14 +868,16 @@ const renderTrain=()=>{if(!$('#tRows'))return;const q=$('#tQ').value.trim().toLo
   $('#tHead').innerHTML='<th>Name</th><th>Shift</th>'+TDEP.map(d=>'<th>'+d[1]+'</th>').join('');
   const all=Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
   const val=(e,d)=>(TRN[e.k]||{})[d]||'';
+  const sc=e=>TDEP.reduce((t,d)=>t+({T:2,I:1}[val(e,d[0])]||0),0),so=$('#tSort').value;
   const rows=all.filter(e=>(!sh||e.shift==sh)&&(!q||(e.name+' '+(e.empId||'')).toLowerCase().includes(q))&&(!nd||(nd=='T'?TDEP.every(d=>val(e,d[0])=='T'):TDEP.some(d=>val(e,d[0])==nd))));
+  if(so=='za')rows.reverse();else if(so=='most'||so=='least')rows.sort((a,b)=>(so=='most'?sc(b)-sc(a):sc(a)-sc(b))||a.name.localeCompare(b.name));
   $('#tStats').innerHTML=[['People',all.length],['Fully trained',all.filter(e=>TDEP.every(d=>val(e,d[0])=='T')).length],['In training',all.filter(e=>TDEP.some(d=>val(e,d[0])=='I')).length],['Need training',all.filter(e=>TDEP.some(d=>val(e,d[0])=='N')).length],['Not set yet',all.filter(e=>!TRN[e.k]).length]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
   $('#tRows').innerHTML=rows.map(e=>`<tr><td>${esc(e.name)}</td><td>${esc(e.shift||'')}</td>`+TDEP.map(d=>{const v=val(e,d[0]);return `<td><span class="tc ${v}" data-k="${e.k}" data-d="${d[0]}" role="button" tabindex="0" title="${esc(stampTip(TRN[e.k]))}">${TLBL[v]||'Not set'}</span></td>`}).join('')+'</tr>').join('')||'<tr><td colspan="9" class="dim">No one matches.</td></tr>'};
 const cycleTrain=async el=>{const k=el.dataset.k,d=el.dataset.d,cur=(TRN[k]||{})[d]||'',nx={'':'N',N:'I',I:'T',T:'N'}[cur]||'N';
   const doc={...(TRN[k]||{k}),k,[d]:nx};TRN[k]=doc;renderTrain();try{await db.doc('trn/'+k).set(doc)}catch(e){show('Could not save: '+e.message)}};
 $('#tRows').addEventListener('click',e=>{const el=e.target.closest('.tc[data-k]');if(el)cycleTrain(el)});
 $('#tRows').addEventListener('keydown',e=>{const el=e.target.closest('.tc[data-k]');if(el&&(e.key=='Enter'||e.key==' ')){e.preventDefault();cycleTrain(el)}});
-['tQ','tShift','tNeed'].forEach(i=>$('#'+i).addEventListener('input',renderTrain));
+['tQ','tShift','tNeed','tSort'].forEach(i=>$('#'+i).addEventListener('input',renderTrain));
 $('#tXls').onclick=async()=>{await loadXLSX();const all=Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));const aoa=[['Employee','NGTeco ID','Shift'].concat(TDEP.map(d=>d[1]))].concat(all.map(e=>[e.name,e.empId||'',e.shift||''].concat(TDEP.map(d=>TLBL[(TRN[e.k]||{})[d[0]]]||''))));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Training');save('Training matrix '+today+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
