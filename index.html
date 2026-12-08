@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -82,7 +82,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -156,6 +156,13 @@ textarea{min-height:90px;width:100%}
 .tc{display:inline-block;min-width:88px;white-space:nowrap;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:700;background:light-dark(#eef1f5,#223047);color:var(--mut);cursor:pointer;user-select:none}
 .tc.T{background:light-dark(#C6EFCE,#173d24);color:var(--gd)}.tc.I{background:light-dark(#FFEB9C,#4a3c10);color:var(--warn)}.tc.N{background:var(--pk);color:var(--pki)}
 .note .tc{min-width:0;cursor:default}
+.sfh{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:16px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
+.sfg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.sfg label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}.sfg .w2{grid-column:span 1}.sfg .w3{grid-column:1/-1}
+.sfg label:first-child.w2,.sfg label.w2+label.w2{grid-column:span 1}
+.sfw{grid-template-columns:2fr 1fr 2fr 1fr}
+.sfinj{display:flex;gap:18px;align-items:flex-start}#sfBody svg{width:190px;height:418px;cursor:crosshair;background:var(--bg);border-radius:10px}
+.btn.sm{min-height:30px;padding:4px 10px;font-size:12px}
+@media(max-width:700px){.sfg,.sfw{grid-template-columns:1fr}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
 .stats b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -200,13 +207,13 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="grid">Attendance</button>
     <button role="tab" data-v="roster">Roster</button>
     <button role="tab" data-v="train">Training</button>
+    <button role="tab" data-v="safety">Safety</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
   <div class="navh">Coming soon</div>
   <nav class="soon" role="tablist">
     <button role="tab" data-v="soon" data-t="Quality">Quality</button>
     <button role="tab" data-v="soon" data-t="Box search">Box search</button>
-    <button role="tab" data-v="soon" data-t="Safety">Safety</button>
   </nav>
   <div class="sp"></div>
   <button class="shiftbtn" id="shiftAll">Shift: All ⟳</button>
@@ -350,6 +357,14 @@ tr.off td{opacity:.6}
     <div class="stats" id="tStats"></div>
     <div class="scroll"><table class="trm"><thead><tr id="tHead"></tr></thead><tbody id="tRows"></tbody></table></div>
     <p class="note"><span class="tc T">Trained</span> <span class="tc I">In training</span> <span class="tc N">Needs training</span> <span class="tc">Not set</span> · Click a cell to cycle Needs → In training → Trained.</p>
+  </section>
+
+  <section id="v-safety" class="panel hidden">
+    <div class="hd"><h1>Safety<small>First Reports of Injury · click a report to open it</small></h1><button class="btn pri" id="sfNew">New report</button></div>
+    <div class="stats" id="sfStats"></div>
+    <div class="bar"><label>Search<input id="sfQ" placeholder="Name or what happened"></label></div>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Employee</th><th>What happened</th><th>Injury</th><th>Treated</th><th>Lost time</th><th></th></tr></thead><tbody id="sfRows"></tbody></table></div>
+    <p class="note">Reports must go to Human Resources within 48 hours. The employee must complete the post-accident drug screening within 48 hours.</p>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -517,6 +532,48 @@ tr.off td{opacity:.6}
   <div class="scroll"><table><thead><tr><th style="width:36px"></th><th>NGTeco ID</th><th>Name</th><th>Agency</th><th>Shift</th></tr></thead><tbody id="uRows"></tbody></table></div>
   <div class="acts"><button class="btn" value="cancel" formnovalidate>Not now</button><button class="btn pri" value="save" id="uSave">Add to roster</button></div>
 </form></dialog>
+<dialog id="sfDlg" style="max-width:none;width:min(900px,96vw)"><form method="dialog" id="sfForm">
+  <h2 id="sfTitle">First Report of Injury</h2>
+  <p class="note" style="margin:0 0 10px">All accidents/injuries must be reported to Human Resources within 48 hours.</p>
+  <h3 class="sfh">Employee information</h3>
+  <div class="sfg">
+    <label class="w2">Employee's name*<input name="name" list="sfEmpList" required autocomplete="off"></label>
+    <label class="w2">Manager's name<input name="mgr"></label>
+    <label>Home phone<input name="homePh" type="tel"></label><label>Cell phone<input name="cellPh" type="tel"></label><label>Work phone<input name="workPh" type="tel"></label>
+    <label>Primary work location<input name="loc"></label><label>State<input name="state"></label><label>Email address<input name="email" type="email"></label>
+  </div>
+  <h3 class="sfh">Injury / accident details</h3>
+  <div class="sfg">
+    <label>Date of injury/accident*<input name="date" type="date" required></label><label>Time<input name="time" type="time"></label><span></span>
+    <label>Was the injury fatal?<select name="fatal"><option></option><option>Yes</option><option>No</option></select></label>
+    <label>If yes, date of death<input name="death" type="date"></label>
+    <label>Lost time or modified duty beyond the date of injury?<select name="lost"><option></option><option>Yes</option><option>No</option></select></label>
+    <label>If yes, has the employee returned to work?<select name="returned"><option></option><option>Yes</option><option>No</option></select></label>
+    <label>If yes, date returned to work<input name="retDate" type="date"></label><span></span>
+    <label>Did the employee receive any treatment?<select name="treated"><option></option><option>Yes</option><option>No</option></select></label>
+    <label>Date of treatment<input name="treatDate" type="date"></label><span></span>
+    <label class="w3">Please describe what happened<textarea name="desc" rows="5"></textarea></label>
+  </div>
+  <h3 class="sfh">Medical facility and treatment information</h3>
+  <div class="sfg">
+    <label class="w3">Medical facility contact information<input name="facContact"></label>
+    <label class="w3">Medical facility address<input name="facAddr"></label>
+    <label class="w3">Treatment information<input name="treatInfo"></label>
+  </div>
+  <h3 class="sfh">Witness information</h3>
+  <div class="sfg sfw">
+    <label>Name<input name="w1n"></label><label>Phone<input name="w1p" type="tel"></label>
+    <label>Name<input name="w2n"></label><label>Phone<input name="w2p" type="tel"></label>
+    <label>Name<input name="w3n"></label><label>Phone<input name="w3p" type="tel"></label>
+  </div>
+  <h3 class="sfh">Injury information</h3>
+  <div class="sfinj"><div id="sfBody"></div><div><p class="note">Click the body where the employee was injured. Click a mark again to remove it.</p>
+    <div class="checks"><label><input type="checkbox" name="noInj"> No injury</label></div><button type="button" class="btn" id="sfClear">Clear marks</button></div></div>
+  <div class="full"><label>Manager notes<textarea name="notes" rows="3"></textarea></label></div>
+  <p class="note">Signatures (employee, supervisor, Human Resources) are signed on the printed copy.</p>
+  <datalist id="sfEmpList"></datalist>
+  <div class="acts"><button class="btn" id="sfDel" style="margin-right:auto">Delete</button><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn" id="sfPrint">Print</button><button class="btn" id="sfPdf">Download PDF</button><button class="btn pri" id="sfSave">Save</button></div>
+</form></dialog>
 <dialog id="pDlg"><form method="dialog"><h2 id="pTitle"></h2><div id="pBody"></div><div class="acts"><button class="btn">Close</button></div></form></dialog>
 
 <script src="attrib.js"></script>
@@ -541,7 +598,7 @@ const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'repo
 const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -880,6 +937,98 @@ $('#tRows').addEventListener('keydown',e=>{const el=e.target.closest('.tc[data-k
 ['tQ','tShift','tNeed','tSort'].forEach(i=>$('#'+i).addEventListener('input',renderTrain));
 $('#tXls').onclick=async()=>{await loadXLSX();const all=Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));const aoa=[['Employee','NGTeco ID','Shift'].concat(TDEP.map(d=>d[1]))].concat(all.map(e=>[e.name,e.empId||'',e.shift||''].concat(TDEP.map(d=>TLBL[(TRN[e.k]||{})[d[0]]]||''))));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Training');save('Training matrix '+today+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+// ---------- SAFETY (First Report of Injury)
+let SAF={},SFCUR=null;
+const SF_BODY=`<ellipse cx="100" cy="36" rx="21" ry="26"/><rect x="90" y="58" width="20" height="20" rx="4"/>
+<path d="M58 80Q100 68 142 80L150 150 141 232H59L50 150Z"/>
+<path d="M60 80 44 88 31 200 22 268 37 271 47 205 62 122Z"/><path d="M140 80 156 88 169 200 178 268 163 271 153 205 138 122Z"/>
+<ellipse cx="29" cy="284" rx="9" ry="16"/><ellipse cx="171" cy="284" rx="9" ry="16"/>
+<path d="M60 226H99L97 300 92 408H73L67 300Z"/><path d="M140 226H101L103 300 108 408H127L133 300Z"/>
+<ellipse cx="80" cy="418" rx="15" ry="8"/><ellipse cx="120" cy="418" rx="15" ry="8"/>`;
+const sfFig=(marks,check)=>`<svg viewBox="0 0 200 440" width="192" height="422" class="sffig"><g fill="#e8ecf1" stroke="#9aa5b1" stroke-width="1.2">${SF_BODY}</g>${(marks||[]).map(([x,y],i)=>`<g class="sfm" data-i="${i}"><circle cx="${x}" cy="${y}" r="9" fill="#d92d20" fill-opacity=".25" stroke="#d92d20" stroke-width="2"/><path d="M${x-5} ${y-5}l10 10m0-10l-10 10" stroke="#d92d20" stroke-width="2.4"/></g>`).join('')}${check?'<path d="M40 230l45 50 80-120" fill="none" stroke="#1d7a3a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>':''}</svg>`;
+const sfImg=(m,c)=>`<img class="sffig" width="192" height="422" alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(sfFig(m,c).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '))}">`;
+const SFF=['name','mgr','homePh','cellPh','workPh','loc','state','email','date','time','fatal','death','lost','returned','retDate','treated','treatDate','desc','facContact','facAddr','treatInfo','w1n','w1p','w2n','w2p','w3n','w3p','notes'];
+const sfTime=t=>{if(!t)return {t:'',ap:''};let [h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return {t:h+':'+String(m).padStart(2,'0'),ap}};
+const sfUS=d=>d?(([y,m,dd])=>m+'/'+dd+'/'+y)(d.split('-')):'';
+const sfYN=v=>`<span class="yn"><span class="${v=='Yes'?'on':''}">Yes</span> <span class="${v=='No'?'on':''}">No</span></span>`;
+// The printable two-page form, laid out like the paper First Report of Injury (Revised 3.2.20).
+function sfDoc(r){const c=(l,v,w)=>`<td${w?` colspan="${w}"`:''}><b>${l}</b><div class="v">${esc(v)}</div></td>`,tm=sfTime(r.time);
+ return `<div class="sfdoc"><style>
+.sfdoc{font:11px Arial,Helvetica,sans-serif;color:#000;background:#fff}
+.sfdoc .pg{width:7.5in;min-height:9.8in;margin:0 auto;padding:.1in 0;box-sizing:border-box;position:relative}
+.sfdoc .pg2{page-break-before:always;break-before:page}
+.sfdoc .logo{text-align:right;font-weight:700;font-size:12px}.sfdoc .logo i{display:block;font:italic 700 26px Georgia,serif;letter-spacing:-1px}
+.sfdoc h1{text-align:center;font-size:19px;margin:0 0 2px}.sfdoc .sub{text-align:center;font-size:9.5px;line-height:1.35;margin-bottom:8px}
+.sfdoc table{width:100%;border-collapse:collapse;margin-bottom:12px;table-layout:fixed}
+.sfdoc td,.sfdoc th{border:1px solid #555;padding:3px 5px;vertical-align:top;text-align:left}
+.sfdoc th{background:#d9d9d9;text-align:center;font-size:12.5px}
+.sfdoc td b{font-size:9.5px;display:block}.sfdoc td .v{min-height:15px;font-size:11.5px;padding-top:2px;white-space:pre-wrap}
+.sfdoc .yn span{display:inline-block;padding:0 5px;border-radius:50%;border:1.5px solid transparent;font-size:10px}.sfdoc .yn span.on{border-color:#000;font-weight:700}
+.sfdoc .desc .v{min-height:1.4in}.sfdoc .notes .v{min-height:.9in}
+.sfdoc .rev{position:absolute;bottom:0;right:0;font-style:italic;font-size:9.5px}
+.sfdoc .figs{display:flex;justify-content:space-around;padding:6px 0}.sfdoc .figs div{text-align:center;font-weight:700;font-size:11px}.sfdoc .figs .ni{font-size:17px}
+.sfdoc .sffig{width:2in;height:4.4in;display:block;margin:4px auto 0}
+.sfdoc .sig{margin-top:22px;font-weight:700;font-size:11px;display:grid;grid-template-columns:auto 3.2in auto 1.1in;gap:16px 8px;align-items:end;justify-content:start}.sfdoc .sig span{border-bottom:1px solid #000;height:14px}.sfdoc .sig i{font-style:normal;margin-left:.25in}
+</style>
+<div class="pg"><div class="logo"><i>ARC</i>Document Solutions</div>
+<h1>FIRST REPORT OF INJURY</h1><div class="sub">All accidents/injuries must be reported to Human Resources <u><b>within 48 hours.</b></u><br>Employee must complete the Post-Accident/Injury Drug Screening <u><b>within 48 hours.</b></u></div>
+<table><tr><th colspan="6">EMPLOYEE INFORMATION</th></tr>
+<tr>${c("Employee's Name:",r.name,3)}${c("Manager's Name:",r.mgr,3)}</tr>
+<tr>${c('Employee Home Phone Number:',r.homePh,2)}${c('Employee Cell Phone:',r.cellPh,2)}${c('Employee Work Phone:',r.workPh,2)}</tr>
+<tr>${c('Employee Primary Work Location:',r.loc,2)}${c('State:',r.state,2)}${c('Employee Email Address:',r.email,2)}</tr></table>
+<table><tr><th colspan="6">INJURY/ACCIDENT DETAILS</th></tr>
+<tr>${c('Date of Injury/Accident:',sfUS(r.date),3)}<td colspan="3"><b>Time:</b><div class="v">${esc(tm.t)} &nbsp; <span class="yn"><span class="${tm.ap=='AM'?'on':''}">AM</span> <span class="${tm.ap=='PM'?'on':''}">PM</span></span></div></td></tr>
+<tr><td><b>Was the injury fatal?</b><div class="v">${sfYN(r.fatal)}</div></td>${c('If yes, please provide the date of death:',sfUS(r.death),2)}<td colspan="3"><b>Did employee lose any time from work or work modified duty beyond the date of injury?</b><div class="v">${sfYN(r.lost)}</div></td></tr>
+<tr><td colspan="3"><b>If yes, has the employee returned to work?</b><div class="v">${sfYN(r.returned)}</div></td>${c('If yes, when did the employee return to work?',sfUS(r.retDate),3)}</tr>
+<tr><td colspan="3"><b>Did employee receive any treatment?</b><div class="v">${sfYN(r.treated)}</div></td>${c('Date of Treatment:',sfUS(r.treatDate),3)}</tr>
+<tr class="desc">${c('PLEASE DESCRIBE WHAT HAPPENED:',r.desc,6)}</tr></table>
+<table><tr><th colspan="2">MEDICAL FACILITY AND TREATMENT INFORMATION</th></tr>
+<tr>${c('Medical Facility Contact Information:',r.facContact,2)}</tr><tr>${c('Medical Facility Address:',r.facAddr,2)}</tr><tr>${c('Treatment Information:',r.treatInfo,2)}</tr>
+<tr><th colspan="2">WITNESS INFORMATION</th></tr>
+${[1,2,3].map(i=>`<tr>${c('Name:',r['w'+i+'n'])}${c('Phone:',r['w'+i+'p'])}</tr>`).join('')}</table>
+<div class="rev">Revised 3.2.20</div></div>
+<div class="pg pg2"><div class="logo"><i>ARC</i>Document Solutions</div>
+<table><tr><th>INJURY INFORMATION<br>(to be completed by employee)</th></tr>
+<tr><td><div class="figs"><div>Using the diagram, please indicate where you were injured.${sfImg(r.marks)}</div><div class="ni">NO INJURY${sfImg([],r.noInj)}</div></div></td></tr>
+<tr class="notes">${c('MANAGER NOTES',r.notes)}</tr></table>
+<div class="sig">${['Employee','Supervisor','Human Resources'].map(w=>`<b>${w} Signature:</b><span></span><i>Date:</i><span></span>`).join('')}</div>
+<div class="rev">Revised 3.2.20</div></div></div>`}
+const sfFile=r=>'First Report of Injury - '+(r.name||'employee')+' - '+(r.date||today);
+function sfPrint(r){const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+ f.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(sfFile(r))}</title><style>@page{size:letter;margin:.5in}body{margin:0}</style></head><body>${sfDoc(r)}</body></html>`;
+ f.onload=()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000)};document.body.appendChild(f)}
+// The PDF is made inside its own hidden page so the app's styles can't change how the form looks.
+const SF_PDFLIB='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+function sfPDF(r){show('Making the PDF…',true);const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;top:0;width:8.5in;height:11in;border:0';
+ f.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}</style></head><body>${sfDoc(r)}<script src="${SF_PDFLIB}"><\/script></body></html>`;
+ f.onload=async()=>{try{const w=f.contentWindow;if(!w.html2pdf)throw new Error('Could not load the PDF maker');
+   const buf=await w.html2pdf().set(w.JSON.parse(JSON.stringify({margin:[.5,.5,.5,.5],image:{type:'jpeg',quality:.96},html2canvas:{scale:2,backgroundColor:'#fff'},jsPDF:{unit:'in',format:'letter',orientation:'portrait'},pagebreak:{mode:['css']}}))).from(w.document.querySelector('.sfdoc')).outputPdf('arraybuffer');
+   await save(sfFile(r)+'.pdf',new Blob([buf],{type:'application/pdf'}))}catch(e){show('Could not make the PDF: '+e.message)}finally{f.remove()}};
+ document.body.appendChild(f)}
+// form <-> record
+const sfRead=()=>{const f=$('#sfForm'),r={...(SFCUR||{})};SFF.forEach(k=>r[k]=(f.elements[k].value||'').trim());r.noInj=f.elements.noInj.checked;r.marks=SFCUR.marks||[];const e=Object.values(EMP).find(e=>e.name.toLowerCase()==r.name.toLowerCase());r.emp=e?e.k:'';return r};
+const sfDraw=()=>{$('#sfBody').innerHTML=sfFig(SFCUR.marks);$('#sfBody svg').addEventListener('click',ev=>{const m=ev.target.closest('.sfm');if(m){SFCUR.marks.splice(+m.dataset.i,1)}else{const sv=ev.currentTarget,p=sv.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse());SFCUR.marks.push([Math.round(q.x),Math.round(q.y)]);$('#sfForm').elements.noInj.checked=false}sfDraw()})};
+function sfOpen(r){SFCUR=r?JSON.parse(JSON.stringify(r)):{k:'r'+Date.now().toString(36),marks:[],loc:'ARC Austin Super Center',state:'TX',mgr:'Danilo Fierro',date:today};SFCUR.marks=SFCUR.marks||[];
+ const f=$('#sfForm');SFF.forEach(k=>f.elements[k].value=SFCUR[k]||'');f.elements.noInj.checked=!!SFCUR.noInj;$('#sfTitle').textContent=r?'First Report of Injury · '+(r.name||''):'New First Report of Injury';
+ $('#sfDel').classList.toggle('hidden',!r||!canWrite);$('#sfSave').disabled=!canWrite;sfDraw();$('#sfDlg').showModal()}
+$('#sfForm').elements.name.addEventListener('change',e=>{const p=Object.values(EMP).find(x=>x.name.toLowerCase()==e.target.value.trim().toLowerCase());if(!p)return;const f=$('#sfForm').elements;if(!f.cellPh.value)f.cellPh.value=p.phone||'';if(!f.email.value)f.email.value=p.email||''});
+$('#sfClear').onclick=()=>{SFCUR.marks=[];sfDraw()};
+$('#sfForm').elements.noInj.addEventListener('change',e=>{if(e.target.checked){SFCUR.marks=[];sfDraw()}});
+$('#sfSave').onclick=async ev=>{ev.preventDefault();const r=sfRead();if(!r.name||!r.date)return show('Fill in the employee name and the date of the injury.');
+ try{await db.doc('saf/'+r.k).set(r);SAF[r.k]=r;$('#sfDlg').close();renderSafety();show('Report saved',true)}catch(e){show('Could not save: '+e.message)}};
+$('#sfPrint').onclick=ev=>{ev.preventDefault();sfPrint(sfRead())};
+$('#sfPdf').onclick=ev=>{ev.preventDefault();sfPDF(sfRead())};
+$('#sfDel').onclick=async ev=>{ev.preventDefault();if(!SAF[SFCUR.k]||!confirm('Delete this injury report? It stays in the change history.'))return;try{await db.doc('saf/'+SFCUR.k).delete();delete SAF[SFCUR.k];$('#sfDlg').close();renderSafety();show('Report deleted',true)}catch(e){show('Could not delete: '+e.message)}};
+$('#sfNew').onclick=()=>sfOpen(null);
+$('#sfQ').addEventListener('input',()=>renderSafety());
+function renderSafety(){if(!$('#sfRows'))return;$('#sfNew').disabled=!canWrite;const q=$('#sfQ').value.trim().toLowerCase();
+ const all=Object.values(SAF).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.time||'').localeCompare(a.time||''));const yr=today.slice(0,4),thisYr=all.filter(r=>(r.date||'').startsWith(yr));
+ const last=all[0]&&all[0].date,since=last?Math.round((parseD(today)-parseD(last))/864e5):null;
+ $('#sfStats').innerHTML=[['Days since last reported injury',since??'—'],['Reports in '+yr,thisYr.length],['Lost time in '+yr,thisYr.filter(r=>r.lost=='Yes').length],['Treated in '+yr,thisYr.filter(r=>r.treated=='Yes').length]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ const rows=all.filter(r=>!q||((r.name||'')+' '+(r.desc||'')).toLowerCase().includes(q));
+ $('#sfRows').innerHTML=rows.map(r=>`<tr class="click" data-k="${r.k}"><td>${esc(r.date?fmtD(r.date)+', '+r.date.slice(0,4):'')}${r.time?' · '+esc(sfTime(r.time).t+' '+sfTime(r.time).ap):''}</td><td>${esc(r.name)}</td><td>${esc((r.desc||'').slice(0,90))}${(r.desc||'').length>90?'…':''}</td><td>${r.noInj?'No injury':r.marks&&r.marks.length?r.marks.length+' marked':''}</td><td>${esc(r.treated||'')}</td><td>${esc(r.lost||'')}</td><td style="white-space:nowrap"><button class="btn sm" data-a="print">Print</button> <button class="btn sm" data-a="pdf">PDF</button></td></tr>`).join('')||`<tr><td colspan="7" class="dim">${all.length?'No reports match.':'No injury reports yet. Use “New report” to fill one out.'}</td></tr>`}
+$('#sfRows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const r=SAF[tr.dataset.k],a=e.target.closest('[data-a]');if(a){a.dataset.a=='print'?sfPrint(r):sfPDF(r)}else sfOpen(r)});
+
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
   if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}
@@ -988,6 +1137,7 @@ window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
   if(col=='emp'){if(!b)return 'Roster: added '+(a&&a.name);if(!a)return 'Roster: removed '+b.name;
     const f=Object.keys({...b,...a}).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>k+' '+(b[k]??'—')+' → '+(a[k]??'—'));return 'Roster: '+a.name+(f.length?' · '+f.join(', '):'')}
   if(col=='usr'){if(!b)return 'Users: added '+a.name+' ('+ROLE[a.role]+')';const f=[];if(a.role!==b.role)f.push('role '+ROLE[b.role]+' → '+ROLE[a.role]);if(a.pin!==b.pin)f.push('PIN changed');if(a.active!==b.active)f.push(a.active===false?'turned off':'turned on');return 'Users: '+a.name+(f.length?' · '+f.join(', '):'')}
+  if(col=='saf'){const r=a||b;return 'Safety: injury report for '+(r.name||'?')+' on '+(r.date?fmtD(r.date):'?')+(!b?' added':!a?' deleted':' updated')}
   if(col=='trn'){const e=a||b;const f=TDEP.filter(d=>(b&&b[d[0]])!==(a&&a[d[0]])).map(d=>d[1]+' '+(TLBL[b&&b[d[0]]]||'not set')+' → '+(TLBL[a&&a[d[0]]]||'not set'));return 'Training: '+nm(e.k)+(f.length?' · '+f.join(', '):'')}
   if(col=='sched'){const s=a||b;return 'Schedule: '+nm(s.emp)+' '+s.day+' '+((b&&b.start)||'—')+' → '+((a&&a.start)||'—')}
   if(col=='prod')return 'Production '+fmtD(id)+' recalculated';
@@ -1018,11 +1168,12 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   isOwner=true;canWrite=false;await startAccounts();
   db.collection('emp').onSnapshot(s=>{clearTimeout(t);EMP={};s.docs.forEach(d=>EMP[d.id]=d.data());
     if(!s.docs.length&&!s.metadata.fromCache&&isOwner)$('#seedBox').classList.remove('hidden');
-    renderRoster();renderDaily();renderGrid();renderTrain()},e=>show('Roster unavailable: '+e.message));
+    renderRoster();renderDaily();renderGrid();renderTrain();$('#sfEmpList').innerHTML=Object.values(EMP).filter(e=>e.active).map(e=>`<option value="${esc(e.name)}">`).join('')},e=>show('Roster unavailable: '+e.message));
+  db.collection('saf').onSnapshot(s=>{SAF={};s.docs.forEach(d=>SAF[d.id]=d.data());renderSafety()},()=>{});
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>
