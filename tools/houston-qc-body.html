@@ -1,0 +1,59 @@
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f8,#0f1722);--card:light-dark(#fff,#172232);--ink:light-dark(#172033,#e8eef7);--mut:light-dark(#5d6b80,#9aa8bc);--line:light-dark(#e1e6ee,#263447);--acc:#2f6fed;--pal:light-dark(#eef2f8,#1c2a3d)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 "Open Sans",system-ui,sans-serif}
+.wrap{max-width:1300px;margin:0 auto;padding:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 1px 3px #0000000d}
+h1{margin:0;font-size:26px;font-weight:800}h1 small{display:block;font-size:13px;font-weight:400;color:var(--mut);margin-top:2px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:16px 0}
+.bar label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px}
+button{cursor:pointer;font-weight:700}button:hover{border-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.stats div{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:10px 14px}
+.stats b{display:block;font-size:22px}.stats span{font-size:12px;color:var(--mut)}
+.scroll{overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:var(--card);text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.pal td{background:var(--pal);font-weight:800}
+.bc{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+.dim{color:var(--mut);text-align:center;padding:28px}
+.msg{color:#d33;margin:8px 0}
+</style>
+<div class="wrap"><div class="card">
+  <h1>Houston QC errors<small>Scanner QC errors by pallet · missing pages, weird and image quality · same count as the Houston floor screens</small></h1>
+  <div class="bar">
+    <label>Day<input type="date" id="qDay"></label>
+    <label>Shift<select id="qShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
+    <label>Search<input id="qQ" placeholder="Barcode, pallet, station, error" size="28"></label>
+    <button id="qCsv">Export to Excel (CSV)</button>
+  </div>
+  <div class="msg" id="qMsg"></div>
+  <div class="stats" id="qStats"></div>
+  <div class="scroll"><table><thead><tr><th>Box</th><th>ARC barcode</th><th>Station</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
+</div></div>
+<script>
+(async()=>{const db=await window.claude.use('db');const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago'}).format(d);
+const today=()=>ymd(new Date(Date.now()-4*3600e3));// work day runs 4 AM to 4 AM Central
+const tm=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')};
+let TRC=null,unsub=null;
+// qc rows: [project, station, minute of the work day, barcode, pallet, box, error, remark, QC user]
+const list=()=>{const sh=$('#qShift').value,q=$('#qQ').value.trim().toLowerCase();
+  return ((TRC&&TRC.qc)||[]).filter(r=>(!sh||(sh=='2nd'?r[2]>=870:r[2]<870))&&(!q||r.join(' ').toLowerCase().includes(q)))
+   .sort((a,b)=>(a[4]||'~').localeCompare(b[4]||'~')||(a[5]||'').localeCompare(b[5]||'')||a[2]-b[2])};
+function render(){const L=list(),pals={},st={};L.forEach(r=>{(pals[r[4]||'']=pals[r[4]||'']||[]).push(r);st[r[1]]=(st[r[1]]||0)+1});
+  const top=Object.entries(st).sort((a,b)=>b[1]-a[1])[0];
+  $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<870).length],['2nd shift',L.filter(r=>r[2]>=870).length],['Station with the most',top?'#'+top[0]+' · '+top[1]:'—']].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
+  $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="7">${esc(p||'No pallet')} · ${rs.length} error${rs.length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${esc(r[1])}</td><td>${tm(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
+   ||`<tr><td colspan="7" class="dim">${!TRC?'No scan numbers for this day yet.':!TRC.qc?'QC error details are saved from Dec 9, 2026 on.':(TRC.qc.length?'No QC errors match.':'No scanner QC errors this day.')}</td></tr>`}
+function sub(){unsub&&unsub();TRC=null;render();unsub=db.doc('trc/'+($('#qDay').value||today())).onSnapshot(s=>{TRC=s.exists?s.data():null;$('#qMsg').textContent='';render()},e=>$('#qMsg').textContent='Could not load QC errors: '+e.message)}
+$('#qDay').value=today();$('#qDay').addEventListener('change',sub);['qShift','qQ'].forEach(i=>$('#'+i).addEventListener('input',render));
+$('#qCsv').onclick=()=>{const rows=[['Pallet','Box','ARC barcode','Station','Scanned','Error','Remark','QC by']].concat(list().map(r=>[r[4],r[5],r[3],r[1],tm(r[2]),r[6],r[7],r[8]]));
+  const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='Houston QC errors '+($('#qDay').value||today())+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
+sub();
+})();
+</script>

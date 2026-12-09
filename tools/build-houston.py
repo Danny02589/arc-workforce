@@ -27,4 +27,14 @@ html=f'''<!DOCTYPE html>
 </body></html>
 '''
 for n in ['index.html','display.html']:open(os.path.join(out,n),'w').write(html)
+qb=open(os.path.join(d,'houston-qc-body.html')).read()
+qhtml=f'''<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Houston QC errors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>{shim}</script></head><body>
+{qb}
+</body></html>
+'''
+open(os.path.join(out,'qc.html'),'w').write(qhtml)
 print('built',len(html))
