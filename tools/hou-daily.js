@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* node tools/hou-daily.js pull.b64 <houston-floor-data dir> [YYYY-MM-DD]
    Writes data/trc/<date>.json for the Houston display from tools/pull-houston.js output.
-   Rows: [project, station, minute of the Central day (start of its half hour), pages (0), QC fail 0/1, 0, ''] — the same shape as Austin's. */
+   Rows: [project, station, minute of the Central day (start of its half hour), pages (the half hour's total on its first row), QC fail 0/1, 0, ''] — the same shape as Austin's. */
 process.env.TZ='America/Chicago';
 const fs=require('fs'),path=require('path'),zlib=require('zlib');
 const [inp,repo,want]=process.argv.slice(2);
@@ -10,8 +10,8 @@ const [main,qcPart]=txt.split('\n#QC\n');const qcIn=qcPart?JSON.parse(qcPart):[]
 const [day,...lines]=main.split('\n');const base=Date.parse(day+'T00:00:00Z');
 const ymd=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago'}).format(d);
 const by={};
-for(const l of lines.filter(Boolean)){const [st,blk,n,nf]=l.split(',').map(Number);const t=new Date(base+blk*30*60000);
-  for(let i=0;i<n;i++){const p='A',pg=0,f=i<nf?1:0;
+for(const l of lines.filter(Boolean)){const [st,blk,n,nf,npg]=l.split(',').map(Number);const t=new Date(base+blk*30*60000);
+  for(let i=0;i<n;i++){const p='A',pg=i==0?(npg||0):0,f=i<nf?1:0;
   // work day runs 4 AM to 4 AM Central, like Austin
   const sh=new Date(t.getTime()-4*3600e3),d=ymd(sh);const min=t.getHours()*60+t.getMinutes()+(ymd(t)!==d?1440:0);
   (by[d]=by[d]||[]).push([p,String(st),min,pg,f,0,''])}}

@@ -1,7 +1,7 @@
 /* Houston (TXWH) pull, run in an arcbireports.e-arc.com/metabase tab (after opening aiscanningadmin so the session is fresh).
    Set window._from='YYYY-MM-DD' (today, Central) first; only scans from 3 AM Central that day on are kept. Houston scans Project Alpha: dashboard 48,
    Central Scan Trace dashcard 1133 / card 1191, New QC Rejection Report dashcard 1173 / card 1183.
-   Result: window._gz (gzip+base64 of "YYYY-MM-DD\n<station>,<half hour since UTC midnight>,<books>,<QC fails>" then "\n#QC\n" and a JSON list of the QC errors), status in window._pstat.
+   Result: window._gz (gzip+base64 of "YYYY-MM-DD\n<station>,<half hour since UTC midnight>,<books>,<QC fails>,<pages>" then "\n#QC\n" and a JSON list of the QC errors), status in window._pstat.
    Then: node tools/hou-daily.js pull.b64 <houston-floor-data dir> */
 window._pstat='running';window._gz='';
 (async()=>{try{
@@ -27,8 +27,8 @@ window._pstat='running';window._gz='';
   if(fail){const j=rep.get(bc)||{};qcList.push(['A',sm[1],t.slice(0,16),bc,r['Pallet Number']||j.PALLET_NUMBER||'',r['Box Number']||j.BOX_NUMBER||'',j.QC_BOOK_STATUS||qc,j.REMARKS||r['Remarks']||'',j.QC_USER||r['Qc User']||''])}}
  // Houston scans ~7,000 books a day, so books are grouped per station per half hour (all the display needs) to keep the transfer small.
  const base=Math.floor(Date.parse(from+'T00:00:00Z')/60000),agg={};
- for(const r of rows){const k=r[1]+','+Math.floor((Math.floor(Date.parse(r[2]+':00Z')/60000)-base)/30);const o=agg[k]||(agg[k]=[0,0]);o[0]++;o[1]+=r[4]}
- const txt=from+'\n'+Object.entries(agg).map(([k,[n,f]])=>k+','+n+','+f).join('\n')+'\n#QC\n'+JSON.stringify(qcList);
+ for(const r of rows){const k=r[1]+','+Math.floor((Math.floor(Date.parse(r[2]+':00Z')/60000)-base)/30);const o=agg[k]||(agg[k]=[0,0,0]);o[0]++;o[1]+=r[4];o[2]+=r[3]}
+ const txt=from+'\n'+Object.entries(agg).map(([k,[n,f,pg]])=>k+','+n+','+f+','+pg).join('\n')+'\n#QC\n'+JSON.stringify(qcList);
  const gz=await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
  let b='';const u=new Uint8Array(gz);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));window._gz=btoa(b);
  window._pstat='done rows '+rows.length+' fails '+rows.filter(r=>r[4]).length+' rep '+rep.size+' b64 '+window._gz.length;

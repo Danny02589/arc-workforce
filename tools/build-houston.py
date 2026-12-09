@@ -11,13 +11,12 @@ shim=R(shim,"const CFG_KEY='arcwf.cfg';","const CFG_KEY='hou.cfg';")
 shim=R(shim,"repo:'arc-workforce-data'","repo:'houston-floor-data'")
 body=R(body,"const KEY='arcwf.display.'+SCREEN;","const KEY='hou.display.'+SCREEN;")
 body=R(body,"const PN={H:'Hubble',P:'Press',E:'Egret'},ORDER=['H','P','E'];","const PN={A:'Alpha'},ORDER=['A'];")
-body=R(body,"({H:'Hubble',P:'Press',E:'Egret'}[CFG.project]||'')","({A:'Alpha'}[CFG.project]||'')")
-body=re.sub(r'  <div class="row"><span>Project</span>.*?</div></div>\n','',body,count=1)
+body=R(body,"const PALL=['H','P','E'];","const PALL=['A'];")
+body=R(body,"({H:'Hubble',P:'Press',E:'Egret'})[k]","({A:'Alpha'})[k]")
+body,nsub=re.subn(r'  <div class="row"><span>Projects</span>.*?</div></div>\n','',body,count=1);assert nsub==1
 body=R(body,'<script src="attrib.js"></script>\n','')
 body=R(body,'Scanning floor</h1>','Houston scanning floor</h1>')
 body=R(body,".sh.E,.t.E,.r.E{--pc:#f1d36b}",".sh.E,.t.E,.r.E{--pc:#f1d36b}.sh.A,.t.A,.r.A{--pc:#a6dc5a}")
-body=R(body,"CFG.project=(U.get('project')||'').toUpperCase().slice(0,1);","CFG.project='';")
-body=body.replace("CFG,saved||{})","CFG,saved||{});CFG.project=''")
 html=f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ARC Houston scanning floor</title>
