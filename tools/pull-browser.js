@@ -11,6 +11,9 @@ window._pstat='running';window._gz='';
  const toObjs=t=>{const rows=parseCSV(t);const h=rows.shift()||[];return rows.filter(r=>r.length>1).map(r=>Object.fromEntries(h.map((k,j)=>[k,r[j]])))};
  // A scanner error is a scanner-caused QC result: Pages Missing, Weird or Image Quality.
  // Cutting errors, physical damage and handwriting are not the scanner's fault and are not counted.
+ // A rejected book that QC moves to a rescan pallet (e.g. TXCA-RS01, status "103-104 missing, RS") drops off the QC Rejection Report;
+ // it still counts as the scanner's QC error.
+ const movedRS=r=>/-(QC)?RS\d*$/i.test(r['Pallet Number']||'')||/,\s*RS\s*$/i.test(r['Qc Book Status']||'');
  const scannerErr=s=>/missing|weird|image\s*quality/i.test(s||'')&&!/low\s*quality\s*original/i.test(s||'');
  // QC Rejection Reports (barcode -> status): Hubble (dashboard 46) and Egret (dashboard 60)
  const repMap=objs=>new Map(objs.filter(r=>r.ARC_BARCODE_ID).map(r=>[r.ARC_BARCODE_ID,r.QC_BOOK_STATUS||'']));
@@ -27,7 +30,7 @@ window._pstat='running';window._gz='';
    if(!/TXCA/i.test(st)||!t||!bc||t.slice(0,10)<from||seen.has(P+bc))continue;seen.add(P+bc);
    const qc=r['Qc Book Status']||'';
    // Press: from the trace status. Hubble/Egret: only once it is on that project's Rejection Report (or Image Quality in the trace).
-   const fail=(/image\s*quality/i.test(qc)&&scannerErr(qc))||(P=='P'&&scannerErr(qc))||(rej&&rej.has(bc)&&scannerErr(rej.get(bc)));
+   const fail=(/image\s*quality/i.test(qc)&&scannerErr(qc))||(P=='P'&&scannerErr(qc))||(rej&&rej.has(bc)&&scannerErr(rej.get(bc)))||(movedRS(r)&&scannerErr(qc));
    rows.push([P,st.replace(/^TXCA-?/i,''),t.slice(0,16),+r['Pages']||0,fail?1:0,0]);cnt[P]++;
    if(P=='H'&&r['Isbn Number'])(byIsbn[r['Isbn Number']]=byIsbn[r['Isbn Number']]||[]).push(rows.length-1)}
   window._pstat='traces '+JSON.stringify(cnt)}
