@@ -258,7 +258,8 @@ if(!saved&&!U.has('view'))setTimeout(openSet,800);
 
 
 let lastParty=null;
-function party(text,st){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const P=$('#party');
+const PARTY=false; // best-hour confetti banner, turned off
+function party(text,st){if(!PARTY||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const P=$('#party');
   P.innerHTML=`<div class="ban">${fig('p_carry')}<span>${esc(text)}</span></div>`;
   for(let i=0;i<70;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=['#d6f25e','#8fcf55','#f1f8cf','#4fc3a1'][i%4];c.style.animationDuration=(3+Math.random()*3)+'s';c.style.animationDelay=Math.random()*1.5+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),8000)}
   setTimeout(()=>P.innerHTML='',6500)}
