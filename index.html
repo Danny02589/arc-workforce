@@ -379,7 +379,6 @@ tr.off td{opacity:.6}
     </div>
     <div class="stats" id="qStats"></div>
     <div class="scroll"><table class="qct"><thead><tr><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
-    <p class="note" id="qNote">Updated with the floor screens every hour. A reject QC moves to a rescan pallet (RS) stays on the list.</p>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -1056,7 +1055,7 @@ function renderQuality(){if(!$('#qRows'))return;const L=qList(),all=(QTRC&&QTRC.
   $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<870).length],['2nd shift',L.filter(r=>r[2]>=870).length],['Station with the most',top?'#'+top[0]+' · '+top[1]:'—']].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
   $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="8">${esc(p||'No pallet')} · ${rs.length} error${rs.length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${QPN[r[0]]||esc(r[0])}</td><td>${esc(r[1])}</td><td>${qMin(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
    ||`<tr><td colspan="8" class="dim">${!QTRC?'No scan numbers for this day.':!QTRC.qc?'QC error details are saved from Dec 9, 2026 on.':all.length?'No QC errors match.':'No scanner QC errors this day.'}</td></tr>`;
-  $('#qNote').textContent=(QTRC&&QTRC.pulled?'Updated '+new Date(QTRC.pulled).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+' with the floor screens (every hour). ':'')+'A reject QC moves to a rescan pallet (RS) stays on the list.'}
+}
 const qLoad=()=>{const d=$('#qDay').value||today;qUnsub&&qUnsub();QTRC=null;renderQuality();qUnsub=db.doc('trc/'+d).onSnapshot(s=>{QTRC=s.exists?s.data():null;renderQuality()},e=>show('Could not load QC errors: '+e.message))};
 $('#qDay').value=today;$('#qDay').addEventListener('change',qLoad);['qShift','qProj','qQ'].forEach(i=>$('#'+i).addEventListener('input',renderQuality));
 $('#qXls').onclick=async()=>{await loadXLSX();const aoa=[['Pallet','Box','ARC barcode','Project','Station','Scanned','Error','Remark','QC by']].concat(qList().map(r=>[r[4],r[5],r[3],QPN[r[0]]||r[0],r[1],qMin(r[2]),r[6],r[7],r[8]]));
