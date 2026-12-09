@@ -163,6 +163,7 @@ textarea{min-height:90px;width:100%}
 .sfinj{display:flex;gap:18px;align-items:flex-start}#sfBody svg{width:190px;height:418px;cursor:crosshair;background:var(--bg);border-radius:10px}
 .btn.sm{min-height:30px;padding:4px 10px;font-size:12px}
 @media(max-width:700px){.sfg,.sfw{grid-template-columns:1fr}}
+.qct tr.pal td{background:var(--bg);font-weight:800;border-top:2px solid var(--line)}.qct td{vertical-align:top}.qct .bc{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
 .stats b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -208,11 +209,11 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="roster">Roster</button>
     <button role="tab" data-v="train">Training</button>
     <button role="tab" data-v="safety">Safety</button>
+    <button role="tab" data-v="quality">Quality</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
   <div class="navh">Coming soon</div>
   <nav class="soon" role="tablist">
-    <button role="tab" data-v="soon" data-t="Quality">Quality</button>
     <button role="tab" data-v="soon" data-t="Box search">Box search</button>
   </nav>
   <div class="sp"></div>
@@ -365,6 +366,20 @@ tr.off td{opacity:.6}
     <div class="bar"><label>Search<input id="sfQ" placeholder="Name or what happened"></label></div>
     <div class="scroll"><table><thead><tr><th>Date</th><th>Employee</th><th>What happened</th><th>Injury</th><th>Treated</th><th>Lost time</th><th></th></tr></thead><tbody id="sfRows"></tbody></table></div>
     <p class="note">Reports must go to Human Resources within 48 hours. The employee must complete the post-accident drug screening within 48 hours.</p>
+  </section>
+
+  <section id="v-quality" class="panel hidden">
+    <div class="hd"><h1>Quality<small>Scanner QC errors by pallet · missing pages, weird and image quality · same count as the floor screens</small></h1></div>
+    <div class="bar">
+      <label>Day<input type="date" id="qDay"></label>
+      <label>Shift<select id="qShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
+      <label>Project<select id="qProj"><option value="">All</option><option value="H">Hubble</option><option value="P">Press</option><option value="E">Egret</option></select></label>
+      <label>Search<input id="qQ" placeholder="Barcode, pallet, station, error"></label>
+      <button class="btn dl" id="qXls">Export to Excel</button>
+    </div>
+    <div class="stats" id="qStats"></div>
+    <div class="scroll"><table class="qct"><thead><tr><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
+    <p class="note" id="qNote">Updated with the floor screens every hour. A reject QC moves to a rescan pallet (RS) stays on the list.</p>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -595,10 +610,10 @@ const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?'
 
 // ---------- tabs
 const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff()};
+const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='quality'&&!qUnsub)qLoad()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','quality','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1029,6 +1044,23 @@ function renderSafety(){if(!$('#sfRows'))return;$('#sfNew').disabled=!canWrite;c
  $('#sfRows').innerHTML=rows.map(r=>`<tr class="click" data-k="${r.k}"><td>${esc(r.date?fmtD(r.date)+', '+r.date.slice(0,4):'')}${r.time?' · '+esc(sfTime(r.time).t+' '+sfTime(r.time).ap):''}</td><td>${esc(r.name)}</td><td>${esc((r.desc||'').slice(0,90))}${(r.desc||'').length>90?'…':''}</td><td>${r.noInj?'No injury':r.marks&&r.marks.length?r.marks.length+' marked':''}</td><td>${esc(r.treated||'')}</td><td>${esc(r.lost||'')}</td><td style="white-space:nowrap"><button class="btn sm" data-a="print">Print</button> <button class="btn sm" data-a="pdf">PDF</button></td></tr>`).join('')||`<tr><td colspan="7" class="dim">${all.length?'No reports match.':'No injury reports yet. Use “New report” to fill one out.'}</td></tr>`}
 $('#sfRows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const r=SAF[tr.dataset.k],a=e.target.closest('[data-a]');if(a){a.dataset.a=='print'?sfPrint(r):sfPDF(r)}else sfOpen(r)});
 
+// ---------- QUALITY (QC errors by pallet, from the hourly floor pull)
+let QTRC=null,qUnsub=null;const QPN={H:'Hubble',P:'Press',E:'Egret'};
+const qMin=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')};
+const qList=()=>{const sh=$('#qShift').value,pj=$('#qProj').value,q=$('#qQ').value.trim().toLowerCase();
+  return ((QTRC&&QTRC.qc)||[]).filter(r=>(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870))&&(!q||r.join(' ').toLowerCase().includes(q)))
+   .sort((a,b)=>(a[4]||'~').localeCompare(b[4]||'~')||(a[5]||'').localeCompare(b[5]||'')||a[2]-b[2])};
+function renderQuality(){if(!$('#qRows'))return;const L=qList(),all=(QTRC&&QTRC.qc)||[];
+  const pals={};L.forEach(r=>{(pals[r[4]||'']=pals[r[4]||'']||[]).push(r)});
+  const st={};L.forEach(r=>st[r[1]]=(st[r[1]]||0)+1);const top=Object.entries(st).sort((a,b)=>b[1]-a[1])[0];
+  $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<870).length],['2nd shift',L.filter(r=>r[2]>=870).length],['Most at one station',top?top[1]+' · '+top[0]:'—']].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
+  $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="8">${esc(p||'No pallet')} · ${rs.length} error${rs.length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${QPN[r[0]]||esc(r[0])}</td><td>${esc(r[1])}</td><td>${qMin(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
+   ||`<tr><td colspan="8" class="dim">${!QTRC?'No scan numbers for this day.':!QTRC.qc?'QC error details are saved from Dec 9, 2026 on.':all.length?'No QC errors match.':'No scanner QC errors this day.'}</td></tr>`;
+  $('#qNote').textContent=(QTRC&&QTRC.pulled?'Updated '+new Date(QTRC.pulled).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+' with the floor screens (every hour). ':'')+'A reject QC moves to a rescan pallet (RS) stays on the list.'}
+const qLoad=()=>{const d=$('#qDay').value||today;qUnsub&&qUnsub();QTRC=null;renderQuality();qUnsub=db.doc('trc/'+d).onSnapshot(s=>{QTRC=s.exists?s.data():null;renderQuality()},e=>show('Could not load QC errors: '+e.message))};
+$('#qDay').value=today;$('#qDay').addEventListener('change',qLoad);['qShift','qProj','qQ'].forEach(i=>$('#'+i).addEventListener('input',renderQuality));
+$('#qXls').onclick=async()=>{await loadXLSX();const aoa=[['Pallet','Box','ARC barcode','Project','Station','Scanned','Error','Remark','QC by']].concat(qList().map(r=>[r[4],r[5],r[3],QPN[r[0]]||r[0],r[1],qMin(r[2]),r[6],r[7],r[8]]));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'QC errors');save('QC errors '+($('#qDay').value||today)+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
   if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}
@@ -1173,7 +1205,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','quality','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>

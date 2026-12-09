@@ -16,11 +16,11 @@ window._pstat='running';window._gz='';
  const movedRS=r=>/-(QC)?RS\d*$/i.test(r['Pallet Number']||'')||/,\s*RS\s*$/i.test(r['Qc Book Status']||'');
  const scannerErr=s=>/missing|weird|image\s*quality/i.test(s||'')&&!/low\s*quality\s*original/i.test(s||'');
  // QC Rejection Reports (barcode -> status): Hubble (dashboard 46) and Egret (dashboard 60)
- const repMap=objs=>new Map(objs.filter(r=>r.ARC_BARCODE_ID).map(r=>[r.ARC_BARCODE_ID,r.QC_BOOK_STATUS||'']));
+ const repMap=objs=>new Map(objs.filter(r=>r.ARC_BARCODE_ID).map(r=>[r.ARC_BARCODE_ID,r]));
  const rejH=repMap(toObjs(await mq(46,1110,1096,{location_id:['TXCA']})));
  if(!rejH.size)throw new Error('Hubble QC Rejection Report came back empty (session expired?)');
  const rejE=repMap(toObjs(await mq(60,1583,1535,{location_id:['TXCA']})));
- const rows=[],seen=new Set(),cnt={},byIsbn={};
+ const rows=[],seen=new Set(),cnt={},byIsbn={},qcList=[];
  // Central Scan Trace: Hubble 46/1720/1700, Press 51/1242/1250, Egret 60/1555/1562
  for(const [P,dash,dc,card,rej] of [['H',46,1720,1700,rejH],['P',51,1242,1250,null],['E',60,1555,1562,rejE]]){
   const objs=toObjs(await mq(dash,dc,card,{location_id:['TXCA'],operation_date:from+'~'+toUtc}));
@@ -30,8 +30,10 @@ window._pstat='running';window._gz='';
    if(!/TXCA/i.test(st)||!t||!bc||t.slice(0,10)<from||seen.has(P+bc))continue;seen.add(P+bc);
    const qc=r['Qc Book Status']||'';
    // Press: from the trace status. Hubble/Egret: only once it is on that project's Rejection Report (or Image Quality in the trace).
-   const fail=(/image\s*quality/i.test(qc)&&scannerErr(qc))||(P=='P'&&scannerErr(qc))||(rej&&rej.has(bc)&&scannerErr(rej.get(bc)))||(movedRS(r)&&scannerErr(qc));
+   const fail=(/image\s*quality/i.test(qc)&&scannerErr(qc))||(P=='P'&&scannerErr(qc))||(rej&&rej.has(bc)&&scannerErr(rej.get(bc).QC_BOOK_STATUS))||(movedRS(r)&&scannerErr(qc));
    rows.push([P,st.replace(/^TXCA-?/i,''),t.slice(0,16),+r['Pages']||0,fail?1:0,0]);cnt[P]++;
+   // details of each QC error for the app's Quality page: [project, station, scan time UTC, barcode, pallet, box, error, remark, QC user]
+   if(fail){const j=(rej&&rej.get(bc))||{};qcList.push([P,st.replace(/^TXCA-?/i,''),t.slice(0,16),bc,r['Pallet Number']||j.PALLET_NUMBER||'',r['Box Number']||j.BOX_NUMBER||'',j.QC_BOOK_STATUS||qc,j.REMARKS||r['Remarks']||'',j.QC_USER||r['Qc User']||''])}
    if(P=='H'&&r['Isbn Number'])(byIsbn[r['Isbn Number']]=byIsbn[r['Isbn Number']]||[]).push(rows.length-1)}
   window._pstat='traces '+JSON.stringify(cnt)}
  let priced=0;
@@ -40,7 +42,7 @@ window._pstat='running';window._gz='';
   if(ii>=0&&pi>=0){const pm={};let p=nl+1;while(p<man.length){let e=man.indexOf('\n',p);if(e<0)e=man.length;const line=man.slice(p,e);p=e+1;const f=line.indexOf('"')>=0?splitLine(line):line.split(',');if(byIsbn[f[ii]]){const v=parseFloat(f[pi]);if(!isNaN(v))(pm[f[ii]]=pm[f[ii]]||[]).push(v)}}
    for(const k in pm){const a=pm[k].sort((x,y)=>x-y);const med=a[Math.floor((a.length-1)/2)];for(const i of byIsbn[k]){rows[i][5]=med;priced++}}}}
  const base=Math.floor(Date.parse(from+'T00:00:00Z')/60000);
- const txt=from+'\n'+rows.map(r=>[r[0],r[1],Math.floor(Date.parse(r[2]+':00Z')/60000)-base,r[3],r[4],r[5]||''].join(',')).join('\n');
+ const txt=from+'\n'+rows.map(r=>[r[0],r[1],Math.floor(Date.parse(r[2]+':00Z')/60000)-base,r[3],r[4],r[5]||''].join(',')).join('\n')+'\n#QC\n'+JSON.stringify(qcList);
  const gz=await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
  let b='';const u=new Uint8Array(gz);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));window._gz=btoa(b);
  window._pstat='done rows '+rows.length+' '+JSON.stringify(cnt)+' priced '+priced+' rejH '+rejH.size+' rejE '+rejE.size+' b64 '+window._gz.length;
