@@ -26,7 +26,7 @@ for (const d of dates) {
   // QC error details (pull-browser.js): [project, station, minute of the work day (Central), barcode, pallet, box, error, remark, QC user]
   const qc = (t.qc || []).map(q => { const u = new Date(q[2] + ':00Z'), w = new Date(u.getTime() - 4 * 3600e3);
     const wd = w.getFullYear() + '-' + String(w.getMonth() + 1).padStart(2, '0') + '-' + String(w.getDate()).padStart(2, '0');
-    return wd == d ? [q[0], q[1], (u.getDate() != w.getDate() ? 1440 : 0) + u.getHours() * 60 + u.getMinutes(), ...q.slice(3)] : null; }).filter(Boolean);
+    return wd == d ? [q[0], String(q[1]).replace(/^ST(?:ATION)?/i, ''), (u.getDate() != w.getDate() ? 1440 : 0) + u.getHours() * 60 + u.getMinutes(), ...q.slice(3)] : null; }).filter(Boolean);
   wr('data/trc/' + d + '.json', { [d]: { date: d, rows, qc, files: ['daily pull ' + today], pulled: new Date().toISOString() } });
   const pf = 'data/prod/' + d.slice(0, 7) + '.json', pm = rd(pf);
   pm[d] = { date: d, src: 'trace', r: res.r, u: res.u };
