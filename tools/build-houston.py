@@ -15,6 +15,9 @@ body=R(body,"const PALL=['H','P','E'];","const PALL=['A'];")
 body=R(body,"({H:'Hubble',P:'Press',E:'Egret'})[k]","({A:'Alpha'})[k]")
 body,nsub=re.subn(r'  <div class="row"><span>Projects</span>.*?</div></div>\n','',body,count=1);assert nsub==1
 body=R(body,'<script src="attrib.js"></script>\n','')
+# Houston shifts: 1st 7:00 AM-3:30 PM, 2nd 3:00 PM-12:00 AM; scans from 3:00 PM count as 2nd shift. Updates at 5 past the hour.
+body=R(body,"const SPLIT=870,","const SPLIT=900,")
+body=R(body,"const UPD_NOTE='Next update at half past',FIRST_UPD='7:30 AM';","const UPD_NOTE='Next update at 5 past the hour',FIRST_UPD='8:05 AM';")
 body=R(body,'Scanning floor</h1>','Houston scanning floor</h1>')
 body=R(body,".sh.E,.t.E,.r.E{--pc:#f1d36b}",".sh.E,.t.E,.r.E{--pc:#f1d36b}.sh.A,.t.A,.r.A{--pc:#a6dc5a}")
 html=f'''<!DOCTYPE html>

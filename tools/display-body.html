@@ -127,8 +127,9 @@ if(U.has('view'))CFG.view=U.get('view');if(U.has('shift'))CFG.shift=U.get('shift
 const saveCfg=()=>{try{localStorage.setItem(KEY,JSON.stringify(CFG))}catch(e){}};
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
-// hours run on the half hour (2nd shift starts at 2:30): bucket h = h:30 to (h+1):30
-const HOFF=30,blab=h=>{h=((h%24)+24)%24;return (h%12||12)+':30'+(h<12?' AM':' PM')};
+// 2nd shift starts at SPLIT (minutes after midnight; Austin 2:30 PM). Hours run from that minute past the hour: bucket h = h:30 to (h+1):30
+const SPLIT=870,HOFF=SPLIT%60,blab=h=>{h=((h%24)+24)%24;return (h%12||12)+(HOFF?':'+String(HOFF).padStart(2,'0'):'')+(h<12?' AM':' PM')};
+const UPD_NOTE='Next update at half past',FIRST_UPD='7:30 AM';
 let day=U.get('date')||ymd(new Date());
 let TRC=null,unsub=null;
 const db=await claude.use('db');
@@ -154,7 +155,7 @@ addEventListener('resize',()=>render());
 let wake=null;const keepAwake=async()=>{try{if('wakeLock' in navigator&&document.visibilityState=='visible'&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}catch(e){}};
 keepAwake();document.addEventListener('visibilitychange',keepAwake);addEventListener('click',keepAwake);setInterval(keepAwake,60000);
 let mvT;addEventListener('mousemove',()=>{document.body.classList.add('mv');clearTimeout(mvT);mvT=setTimeout(()=>document.body.classList.remove('mv'),3000)});
-const openSet=()=>{const f=$('#setF');for(const n of ['view','shift'])f.querySelector(`input[name=${n}][value="${CFG[n]}"]`).checked=true;f.querySelectorAll('input[name=pj]').forEach(i=>i.checked=CFG.projects.includes(i.value));$('#setT').textContent='Display settings · screen '+SCREEN;$('#set').hidden=false};
+const openSet=()=>{const f=$('#setF');for(const n of ['view','shift']){const i=f.querySelector(`input[name=${n}][value="${CFG[n]}"]`)||f.querySelector(`input[name=${n}]`);if(i)i.checked=true}f.querySelectorAll('input[name=pj]').forEach(i=>i.checked=CFG.projects.includes(i.value));$('#setT').textContent='Display settings · screen '+SCREEN;$('#set').hidden=false};
 $('#gear').onclick=openSet;addEventListener('keydown',e=>{if((e.key=='s'||e.key=='S')&&$('#set').hidden)openSet();if(e.key=='Escape')$('#set').hidden=true});
 $('#setF').addEventListener('change',e=>{if(e.target.name=='pj'){const on=[...$('#setF').querySelectorAll('input[name=pj]:checked')].map(i=>i.value);if(!on.length){e.target.checked=true;return}CFG.projects=on}else CFG[e.target.name]=e.target.value;saveCfg();render()});
 $('#setF').onsubmit=e=>{e.preventDefault();saveCfg();$('#set').hidden=true};
@@ -174,13 +175,13 @@ function render(){
   const someP=PALL.some(k=>!CFG.projects.includes(k));
   $('#tShift').textContent=(CFG.shift?CFG.shift+' shift':'Both shifts')+(someP?' · '+CFG.projects.map(k=>({H:'Hubble',P:'Press',E:'Egret'})[k]).join(' + '):'');$('#tShift').className='tag'+(CFG.shift=='2nd'?' s2':'');
   let rows=(TRC&&TRC.rows)||[];if(someP)rows=rows.filter(r=>CFG.projects.includes(r[0]));
-  if(CFG.shift)rows=rows.filter(r=>CFG.shift=='2nd'?r[2]>=870:r[2]<870);
+  if(CFG.shift)rows=rows.filter(r=>CFG.shift=='2nd'?r[2]>=SPLIT:r[2]<SPLIT);
   const pulled=TRC&&TRC.pulled?new Date(TRC.pulled):null;
   // "last hour" = the last full half-past hour (at 1:38 PM that's 12:30–1:30 PM)
   const now=new Date();const endMin=day==ymd(now)?now.getHours()*60+now.getMinutes():pulled&&ymd(pulled)==day?pulled.getHours()*60+pulled.getMinutes():(TRC&&TRC.rows&&TRC.rows.length?Math.max(...TRC.rows.map(r=>r[2]))+1:0);
   const endH=Math.floor((endMin-HOFF)/60),hS=(endH-1)*60+HOFF,hE=endH*60+HOFF;const hl=endH>0?blab(endH-1)+'–'+blab(endH):'Last hour';
   $('#tView').textContent=CFG.view=='hour'?'Last hour · '+hl:'Today · '+D.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
-  $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>Next update at half past`:(TRC?'From the scan trace upload':'Waiting for the first update');
+  $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>${UPD_NOTE}`:(TRC?'From the scan trace upload':'Waiting for the first update');
   const PN={H:'Hubble',P:'Press',E:'Egret'},ORDER=['H','P','E'];
   const by={};for(const [pj,st,m,pg,f] of rows){const key=pj+'|'+st;const o=by[key]||(by[key]={st,p:pj,n:0,h:0,f:0,fh:0,pg:0});o.n++;o.f+=f;o.pg+=pg||0;if(m>=hS&&m<hE){o.h++;o.fh+=f}}
   const list=Object.values(by);
@@ -189,12 +190,12 @@ function render(){
   const active=new Set(list.filter(o=>o.h).map(o=>o.st)).size;
   $('#kpi').innerHTML=(CFG.view=='hour'
     ?[[fmt(lh),'Books last hour','hr'],[fmt(active),'Stations scanning'],[active?fmt(Math.round(lh/active)):'—','Avg per station'],[fmt(qh),'QC errors last hour','qc']]
-    :[[fmt(tot),'Books today'],[fmtK(tpg),'Pages today','hr'],[fmt(qc),'QC errors today'+(CFG.shift?' · '+CFG.shift+' shift':' · 1st '+rows.filter(r=>r[4]&&r[2]<870).length+' · 2nd '+rows.filter(r=>r[4]&&r[2]>=870).length),'qc'],...(CFG.projects.length<2?[]:ORDER.filter(k=>CFG.projects.includes(k)).map(k=>[fmt(pc[k]),PN[k],'pj'+k]))])
+    :[[fmt(tot),'Books today'],[fmtK(tpg),'Pages today','hr'],[fmt(qc),'QC errors today'+(CFG.shift?' · '+CFG.shift+' shift':' · 1st '+rows.filter(r=>r[4]&&r[2]<SPLIT).length+' · 2nd '+rows.filter(r=>r[4]&&r[2]>=SPLIT).length),'qc'],...(CFG.projects.length<2?[]:ORDER.filter(k=>CFG.projects.includes(k)).map(k=>[fmt(pc[k]),PN[k],'pj'+k]))])
     .map(([b,s,c])=>`<div class="${c||''}"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
   const M=$('#main');
   const secs=ORDER.map(k=>({k,items:list.filter(o=>o.p==k)})).filter(x=>x.items.length);
   const secHead=x=>{const n=x.items.reduce((a,o)=>a+o.n,0),h=x.items.reduce((a,o)=>a+o.h,0),g=x.items.reduce((a,o)=>a+o.pg,0);return `<div class="sh ${x.k}"><b>${PN[x.k]}</b><span>${fmt(n)} today · ${CFG.view=='hour'?fmt(h)+' last hour':fmt(g)+' pages'} · ${x.items.length} station${x.items.length==1?'':'s'}</span></div>`};
-  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at 7:30 AM.'}</div></div>`}
+  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at ${FIRST_UPD}.'}</div></div>`}
   else if(CFG.view=='hour'){const mx=Math.max(1,...list.map(o=>o.h));
     const f=fit(list.length+secs.length*1.2,M,7);const hgt=f.h;const top=[...list].sort((a,b)=>b.h-a.h)[0];
     M.innerHTML=`<div class="secs" style="--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px;--shh:${Math.round(Math.max(18,Math.min(hgt*.38,44)))}px">${secs.map(x=>{x.items.sort((a,b)=>b.h-a.h||+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
@@ -205,8 +206,8 @@ function render(){
       <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmtK(o.pg)}</b><span>Pages</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`).join('')}</div></section>`}).join('')}</div>`}
   const hb={};for(const r of rows){const h=Math.floor((r[2]-HOFF)/60);if(h<endH)hb[h]=(hb[h]||0)+1}
   const hs=Object.keys(hb).map(Number);let h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);
-  // 2nd shift's chart starts at its 2:30 block; 1st shift's ends with the 1:30 block
-  if(CFG.shift=='2nd'){h0=Math.max(h0,14);h1=Math.max(h1,h0)}else if(CFG.shift=='1st'){h1=Math.min(h1,13);h0=Math.min(h0,h1)}const mx=Math.max(1,...Object.values(hb));
+  // 2nd shift's chart starts at its first hour (2:30 block at Austin); 1st shift's ends with the hour before
+  const sH=Math.floor((SPLIT-HOFF)/60);if(CFG.shift=='2nd'){h0=Math.max(h0,sH);h1=Math.max(h1,h0)}else if(CFG.shift=='1st'){h1=Math.min(h1,sH-1);h0=Math.min(h0,h1)}const mx=Math.max(1,...Object.values(hb));
   $('#chLb').textContent='Books per hour'+(CFG.shift?' · '+CFG.shift+' shift':'');
   const WALK=SCREEN=='2'?'p_briefcase':'p_ladder';if(!$('.walker')&&IMG[WALK])$('.chart').insertAdjacentHTML('beforeend',fig(WALK,SCREEN=='2'?'walker rev':'walker'));
   const lastH=hb[endH-1]||0,prevBest=Math.max(0,...Object.entries(hb).filter(([h])=>+h<endH-1).map(([,v])=>v));

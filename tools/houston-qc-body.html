@@ -22,7 +22,7 @@ tr.pal td{background:var(--pal);font-weight:800}
 .msg{color:#d33;margin:8px 0}
 </style>
 <div class="wrap"><div class="card">
-  <h1>Houston QC errors<small>Scanner QC errors by pallet · missing pages, weird and image quality · same count as the Houston floor screens</small></h1>
+  <h1>Houston QC errors<small>Scanner QC errors by pallet · missing pages, weird and image quality · same count as the Houston floor screens · 2nd shift from 3:00 PM</small></h1>
   <div class="bar">
     <label>Day<input type="date" id="qDay"></label>
     <label>Shift<select id="qShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
@@ -42,11 +42,11 @@ const tm=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+'
 let TRC=null,unsub=null;
 // qc rows: [project, station, minute of the work day, barcode, pallet, box, error, remark, QC user]
 const list=()=>{const sh=$('#qShift').value,q=$('#qQ').value.trim().toLowerCase();
-  return ((TRC&&TRC.qc)||[]).filter(r=>(!sh||(sh=='2nd'?r[2]>=870:r[2]<870))&&(!q||r.join(' ').toLowerCase().includes(q)))
+  return ((TRC&&TRC.qc)||[]).filter(r=>(!sh||(sh=='2nd'?r[2]>=900:r[2]<900))&&(!q||r.join(' ').toLowerCase().includes(q)))
    .sort((a,b)=>(a[4]||'~').localeCompare(b[4]||'~')||(a[5]||'').localeCompare(b[5]||'')||a[2]-b[2])};
 function render(){const L=list(),pals={},st={};L.forEach(r=>{(pals[r[4]||'']=pals[r[4]||'']||[]).push(r);st[r[1]]=(st[r[1]]||0)+1});
   const top=Object.entries(st).sort((a,b)=>b[1]-a[1])[0];
-  $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<870).length],['2nd shift',L.filter(r=>r[2]>=870).length],['Station with the most',top?'#'+top[0]+' · '+top[1]:'—']].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
+  $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<900).length],['2nd shift',L.filter(r=>r[2]>=900).length],['Station with the most',top?'#'+top[0]+' · '+top[1]:'—']].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
   $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="7">${esc(p||'No pallet')} · ${rs.length} error${rs.length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${esc(r[1])}</td><td>${tm(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
    ||`<tr><td colspan="7" class="dim">${!TRC?'No scan numbers for this day yet.':!TRC.qc?'QC error details are saved from Dec 9, 2026 on.':(TRC.qc.length?'No QC errors match.':'No scanner QC errors this day.')}</td></tr>`}
 function sub(){unsub&&unsub();TRC=null;render();unsub=db.doc('trc/'+($('#qDay').value||today())).onSnapshot(s=>{TRC=s.exists?s.data():null;$('#qMsg').textContent='';render()},e=>$('#qMsg').textContent='Could not load QC errors: '+e.message)}
