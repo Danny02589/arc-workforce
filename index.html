@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -82,7 +82,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -163,6 +163,7 @@ textarea{min-height:90px;width:100%}
 .sfinj{display:flex;gap:18px;align-items:flex-start}#sfBody svg{width:190px;height:418px;cursor:crosshair;background:var(--bg);border-radius:10px}
 .btn.sm{min-height:30px;padding:4px 10px;font-size:12px}
 @media(max-width:700px){.sfg,.sfw{grid-template-columns:1fr}}
+.qct input.rsc{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--g,#2e7d32)}.qct tr.done td:not(:first-child){opacity:.55}
 .qct tr.pal td{background:var(--bg);font-weight:800;border-top:2px solid var(--line)}.qct td{vertical-align:top}.qct .bc{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
@@ -378,7 +379,7 @@ tr.off td{opacity:.6}
       <button class="btn dl" id="qXls">Export to Excel</button>
     </div>
     <div class="stats" id="qStats"></div>
-    <div class="scroll"><table class="qct"><thead><tr><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
+    <div class="scroll"><table class="qct"><thead><tr><th title="Rescanned and back in the same box">Rescanned</th><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -1044,7 +1045,7 @@ function renderSafety(){if(!$('#sfRows'))return;$('#sfNew').disabled=!canWrite;c
 $('#sfRows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const r=SAF[tr.dataset.k],a=e.target.closest('[data-a]');if(a){a.dataset.a=='print'?sfPrint(r):sfPDF(r)}else sfOpen(r)});
 
 // ---------- QUALITY (QC errors by pallet, from the hourly floor pull)
-let QTRC=null,qUnsub=null;const QPN={H:'Hubble',P:'Press',E:'Egret'};
+let QTRC=null,qUnsub=null,RSC={};const QPN={H:'Hubble',P:'Press',E:'Egret'};
 const qMin=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')};
 const qList=()=>{const sh=$('#qShift').value,pj=$('#qProj').value,q=$('#qQ').value.trim().toLowerCase();
   return ((QTRC&&QTRC.qc)||[]).filter(r=>(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870))&&(!q||r.join(' ').toLowerCase().includes(q)))
@@ -1052,13 +1053,15 @@ const qList=()=>{const sh=$('#qShift').value,pj=$('#qProj').value,q=$('#qQ').val
 function renderQuality(){if(!$('#qRows'))return;const L=qList(),all=(QTRC&&QTRC.qc)||[];
   const pals={};L.forEach(r=>{(pals[r[4]||'']=pals[r[4]||'']||[]).push(r)});
   const st={};L.forEach(r=>st[r[1]]=(st[r[1]]||0)+1);const top=Object.entries(st).sort((a,b)=>b[1]-a[1])[0];
-  $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<870).length],['2nd shift',L.filter(r=>r[2]>=870).length],['Station with the most',top?'#'+top[0]+' · '+top[1]:'—']].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
-  $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="8">${esc(p||'No pallet')} · ${rs.length} error${rs.length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${QPN[r[0]]||esc(r[0])}</td><td>${esc(r[1])}</td><td>${qMin(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
-   ||`<tr><td colspan="8" class="dim">${!QTRC?'No scan numbers for this day.':!QTRC.qc?'QC error details are saved from Dec 9, 2026 on.':all.length?'No QC errors match.':'No scanner QC errors this day.'}</td></tr>`;
+  $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<870).length],['2nd shift',L.filter(r=>r[2]>=870).length],['Rescanned',L.filter(r=>RSC[r[3]]).length+' of '+L.length],['Station with the most',top?'#'+top[0]+' · '+top[1]:'—']].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
+  $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="9">${esc(p||'No pallet')} · ${rs.length} error${rs.length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr${RSC[r[3]]?' class="done"':''}><td><input type="checkbox" class="rsc" data-bc="${esc(r[3])}"${RSC[r[3]]?' checked':''}${canWrite?'':' disabled'} title="${RSC[r[3]]?esc('Marked '+new Date(RSC[r[3]].at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'Mark as rescanned'}" aria-label="Rescanned ${esc(r[3])}"></td><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${QPN[r[0]]||esc(r[0])}</td><td>${esc(r[1])}</td><td>${qMin(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
+   ||`<tr><td colspan="9" class="dim">${!QTRC?'No scan numbers for this day.':!QTRC.qc?'QC error details are saved from Dec 9, 2026 on.':all.length?'No QC errors match.':'No scanner QC errors this day.'}</td></tr>`;
 }
 const qLoad=()=>{const d=$('#qDay').value||today;qUnsub&&qUnsub();QTRC=null;renderQuality();qUnsub=db.doc('trc/'+d).onSnapshot(s=>{QTRC=s.exists?s.data():null;renderQuality()},e=>show('Could not load QC errors: '+e.message))};
+$('#qRows').addEventListener('change',async e=>{const c=e.target.closest('input.rsc');if(!c)return;const bc=c.dataset.bc;
+  try{if(c.checked){const d={k:bc,at:new Date().toISOString(),day:$('#qDay').value||today};RSC[bc]=d;renderQuality();await db.doc('rsc/'+bc).set(d)}else{delete RSC[bc];renderQuality();await db.doc('rsc/'+bc).delete()}}catch(er){show('Could not save: '+er.message)}});
 $('#qDay').value=today;$('#qDay').addEventListener('change',qLoad);['qShift','qProj','qQ'].forEach(i=>$('#'+i).addEventListener('input',renderQuality));
-$('#qXls').onclick=async()=>{await loadXLSX();const aoa=[['Pallet','Box','ARC barcode','Project','Station','Scanned','Error','Remark','QC by']].concat(qList().map(r=>[r[4],r[5],r[3],QPN[r[0]]||r[0],r[1],qMin(r[2]),r[6],r[7],r[8]]));
+$('#qXls').onclick=async()=>{await loadXLSX();const aoa=[['Pallet','Box','ARC barcode','Project','Station','Scanned','Error','Remark','QC by','Rescanned']].concat(qList().map(r=>[r[4],r[5],r[3],QPN[r[0]]||r[0],r[1],qMin(r[2]),r[6],r[7],r[8],RSC[r[3]]?'Yes':'']));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'QC errors');save('QC errors '+($('#qDay').value||today)+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
@@ -1168,6 +1171,7 @@ window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
   if(col=='emp'){if(!b)return 'Roster: added '+(a&&a.name);if(!a)return 'Roster: removed '+b.name;
     const f=Object.keys({...b,...a}).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>k+' '+(b[k]??'—')+' → '+(a[k]??'—'));return 'Roster: '+a.name+(f.length?' · '+f.join(', '):'')}
   if(col=='usr'){if(!b)return 'Users: added '+a.name+' ('+ROLE[a.role]+')';const f=[];if(a.role!==b.role)f.push('role '+ROLE[b.role]+' → '+ROLE[a.role]);if(a.pin!==b.pin)f.push('PIN changed');if(a.active!==b.active)f.push(a.active===false?'turned off':'turned on');return 'Users: '+a.name+(f.length?' · '+f.join(', '):'')}
+  if(col=='rsc'){const r=a||b;return 'Quality: '+r.k+(a?' marked rescanned':' unmarked as rescanned')}
   if(col=='saf'){const r=a||b;return 'Safety: injury report for '+(r.name||'?')+' on '+(r.date?fmtD(r.date):'?')+(!b?' added':!a?' deleted':' updated')}
   if(col=='trn'){const e=a||b;const f=TDEP.filter(d=>(b&&b[d[0]])!==(a&&a[d[0]])).map(d=>d[1]+' '+(TLBL[b&&b[d[0]]]||'not set')+' → '+(TLBL[a&&a[d[0]]]||'not set'));return 'Training: '+nm(e.k)+(f.length?' · '+f.join(', '):'')}
   if(col=='sched'){const s=a||b;return 'Schedule: '+nm(s.emp)+' '+s.day+' '+((b&&b.start)||'—')+' → '+((a&&a.start)||'—')}
@@ -1200,6 +1204,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   db.collection('emp').onSnapshot(s=>{clearTimeout(t);EMP={};s.docs.forEach(d=>EMP[d.id]=d.data());
     if(!s.docs.length&&!s.metadata.fromCache&&isOwner)$('#seedBox').classList.remove('hidden');
     renderRoster();renderDaily();renderGrid();renderTrain();$('#sfEmpList').innerHTML=Object.values(EMP).filter(e=>e.active).map(e=>`<option value="${esc(e.name)}">`).join('')},e=>show('Roster unavailable: '+e.message));
+  db.collection('rsc').onSnapshot(s=>{RSC={};s.docs.forEach(d=>RSC[d.id]=d.data());renderQuality()},()=>{});
   db.collection('saf').onSnapshot(s=>{SAF={};s.docs.forEach(d=>SAF[d.id]=d.data());renderSafety()},()=>{});
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
