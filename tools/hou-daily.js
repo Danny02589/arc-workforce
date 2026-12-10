@@ -19,5 +19,12 @@ const today=ymd(new Date(Date.now()-4*3600e3));const dates=want?[want]:Object.ke
 for(const d of dates){const rows=(by[d]||[]).sort((a,b)=>a[2]-b[2]);const p=path.join(repo,'data/trc/'+d+'.json');fs.mkdirSync(path.dirname(p),{recursive:true});
   // QC errors: [project, station, minute of the work day, barcode, pallet, box, error, remark, QC user]
   const qc=qcIn.map(q=>{const u=new Date(q[2]+':00Z'),w=new Date(u.getTime()-4*3600e3);return ymd(w)==d?[q[0],q[1],(ymd(u)!==d?1440:0)+u.getHours()*60+u.getMinutes(),...q.slice(3)]:null}).filter(Boolean);
+  // A QC error stays counted once seen: a reject rescanned back into its box loses its QC status and leaves the
+  // rejection report. Keep errors from the earlier pull and mark a book at the same station, nearest time, as failed.
+  let prev=[];try{prev=(JSON.parse(fs.readFileSync(p,'utf8'))[d]||{}).qc||[]}catch(e){}
+  const have=new Set(qc.map(q=>q[3]));let kept=0;
+  for(const q of prev){if(have.has(q[3]))continue;qc.push(q);have.add(q[3]);kept++;
+    let best=null;for(const r of rows)if(r[1]==q[1]&&!r[4]&&(!best||Math.abs(r[2]-q[2])<Math.abs(best[2]-q[2])))best=r;if(best)best[4]=1}
+  if(kept)console.log(`${d}: ${kept} rescanned QC errors kept`);
   fs.writeFileSync(p,JSON.stringify({[d]:{date:d,rows,qc,files:['houston pull'],pulled:new Date().toISOString()}}));
   console.log(`${d}: ${rows.length} books, QC fails ${rows.filter(r=>r[4]).length} (1st ${rows.filter(r=>r[4]&&r[2]<900).length}, 2nd ${rows.filter(r=>r[4]&&r[2]>=900).length}), ${new Set(rows.map(r=>r[1])).size} stations`)}
