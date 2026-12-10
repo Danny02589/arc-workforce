@@ -195,7 +195,7 @@ function render(){
   const M=$('#main');
   const secs=ORDER.map(k=>({k,items:list.filter(o=>o.p==k)})).filter(x=>x.items.length);
   const secHead=x=>{const n=x.items.reduce((a,o)=>a+o.n,0),h=x.items.reduce((a,o)=>a+o.h,0),g=x.items.reduce((a,o)=>a+o.pg,0);return `<div class="sh ${x.k}"><b>${PN[x.k]}</b><span>${fmt(n)} today · ${CFG.view=='hour'?fmt(h)+' last hour':fmt(g)+' pages'} · ${x.items.length} station${x.items.length==1?'':'s'}</span></div>`};
-  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at ${FIRST_UPD}.'}</div></div>`}
+  if(!list.length){M.innerHTML=`<div class="empty"><div>${fig('s_meditate')}${TRC?'No scans yet'+(CFG.shift?' for '+CFG.shift+' shift':'')+' today.':'No scan numbers for today yet. The first update comes in at '+FIRST_UPD+'.'}</div></div>`}
   else if(CFG.view=='hour'){const mx=Math.max(1,...list.map(o=>o.h));
     const f=fit(list.length+secs.length*1.2,M,7);const hgt=f.h;const top=[...list].sort((a,b)=>b.h-a.h)[0];
     M.innerHTML=`<div class="secs" style="--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px;--shh:${Math.round(Math.max(18,Math.min(hgt*.38,44)))}px">${secs.map(x=>{x.items.sort((a,b)=>b.h-a.h||+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
