@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -82,7 +82,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -165,6 +165,14 @@ textarea{min-height:90px;width:100%}
 @media(max-width:700px){.sfg,.sfw{grid-template-columns:1fr}}
 .qct input.rsc{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--g,#2e7d32)}.qct tr.done td:not(:first-child){opacity:.55}
 .qct tr.pal td{background:var(--bg);font-weight:800;border-top:2px solid var(--line)}.qct td{vertical-align:top}.qct .bc{font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+.fmap-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:14px}
+.fmap{display:grid;grid-template-columns:1fr .3fr 1fr .3fr 1fr .3fr 1fr .3fr 1fr .3fr 1fr .3fr 1fr .3fr 1fr 1fr 1fr 1fr;grid-auto-rows:34px;gap:4px;min-width:1000px}
+.fmap .fc{border:1px dashed var(--line);border-radius:8px;background:transparent;cursor:pointer}.fmap .fc:hover{border-color:var(--g);background:light-dark(#e9f7ee,#163024)}
+.fmap .fs{grid-row:span 2;border-radius:10px;border:1px solid var(--line);border-top:5px solid var(--fp,#9aa7b6);background:var(--card);padding:4px 6px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font-size:11px;line-height:1.2;box-shadow:0 1px 2px #0001}
+.fmap .fs b{font-size:17px;font-weight:800}.fmap .fs .who{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fmap .fs .num{color:var(--mut);white-space:nowrap}.fmap .fs .num em{font-style:normal;color:var(--pki,#c0392b);font-weight:700}
+.fmap .fs.idle{opacity:.55}.fmap .fs.hit{outline:3px solid var(--g);outline-offset:1px}.fmap .fs.sel{outline:3px dashed var(--g);outline-offset:1px}
+.fs.H,.fk.H{--fp:#6aa8ff}.fs.P,.fk.P{--fp:#ff8fb1}.fs.E,.fk.E{--fp:#f1c232}
+.fk{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--fp,#9aa7b6);margin:0 4px 0 10px;vertical-align:-1px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
 .stats b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -211,6 +219,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="train">Training</button>
     <button role="tab" data-v="safety">Safety</button>
     <button role="tab" data-v="quality">Quality</button>
+    <button role="tab" data-v="floor">Floor map</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
   <div class="navh">Coming soon</div>
@@ -380,6 +389,23 @@ tr.off td{opacity:.6}
     </div>
     <div class="stats" id="qStats"></div>
     <div class="scroll"><table class="qct"><thead><tr><th title="Rescanned and back in the same box">Rescanned</th><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
+  </section>
+
+  <section id="v-floor" class="panel hidden">
+    <div class="hd"><h1>Floor map<small>Where every scanner is · who's on it and what it has scanned</small></h1><button class="btn" id="fEdit">Edit layout</button></div>
+    <div class="bar" id="fBar">
+      <label>Day<input type="date" id="fDay"></label>
+      <label>Shift<select id="fShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
+      <label>Find<input id="fQ" placeholder="Station or name"></label>
+    </div>
+    <div class="bar hidden" id="fEditBar">
+      <span class="note" style="margin:0">Click a scanner, then click an empty spot to move it.</span>
+      <label>Add scanner<input id="fAddN" inputmode="numeric" placeholder="Station #" size="8"></label><button class="btn" id="fAdd">Add</button>
+      <button class="btn" id="fDel" disabled>Remove selected</button>
+      <span style="flex:1"></span><button class="btn" id="fCancel">Cancel</button><button class="btn pri" id="fSave">Save layout</button>
+    </div>
+    <div class="fmap-wrap"><div class="fmap" id="fMap"></div></div>
+    <p class="note"><span class="fk H"></span>Hubble <span class="fk P"></span>Press <span class="fk E"></span>Egret <span class="fk"></span>No scans · Click a scanner to see who's on it.</p>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -610,10 +636,10 @@ const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?'
 
 // ---------- tabs
 const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='quality'&&!qUnsub)qLoad()};
+const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','quality','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','quality','floor','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1063,6 +1089,40 @@ $('#qRows').addEventListener('change',async e=>{const c=e.target.closest('input.
 $('#qDay').value=today;$('#qDay').addEventListener('change',qLoad);['qShift','qProj','qQ'].forEach(i=>$('#'+i).addEventListener('input',renderQuality));
 $('#qXls').onclick=async()=>{await loadXLSX();const aoa=[['Pallet','Box','ARC barcode','Project','Station','Scanned','Error','Remark','QC by','Rescanned']].concat(qList().map(r=>[r[4],r[5],r[3],QPN[r[0]]||r[0],r[1],qMin(r[2]),r[6],r[7],r[8],RSC[r[3]]?'Yes':'']));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'QC errors');save('QC errors '+($('#qDay').value||today)+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+// ---------- FLOOR MAP (where every scanner sits; layout in data/floor.json, from Scan_Floor_Layout.xlsx)
+// layout: [station, row, column] on an 18-column grid (spreadsheet columns A-R); each scanner is 2 rows tall
+const FLR_DEFAULT=[[577,2,3],[576,2,5],[575,2,7],[572,2,9],[569,2,11],[563,2,13],[562,2,15],
+ [578,6,1],[552,6,9],[549,6,13],[547,6,15],[545,6,16],[579,8,1],[553,8,7],[551,8,9],[550,8,11],[548,8,13],[546,8,15],[544,8,16],[543,8,17],[542,8,18],
+ [580,10,1],[581,12,1],[582,14,1],[586,16,1],[541,16,5],[524,16,7],[522,16,9],[521,16,11],[519,16,13],[517,16,15],[516,16,16],[515,16,17],[511,16,18],
+ [587,18,1],[540,18,5],[523,18,7],[518,18,13]];
+let FLR=null,fEditL=null,fSel=null,fTrc=null,fStn=null,fUn=[];
+const fLayout=()=>(fEditL||(FLR&&FLR.s)||FLR_DEFAULT);
+function renderFloor(){if(!$('#fMap'))return;const L=fLayout(),edit=!!fEditL,sh=$('#fShift').value,q=$('#fQ').value.trim().toLowerCase();
+  const by={};((fTrc&&fTrc.rows)||[]).forEach(r=>{if(sh&&(sh=='2nd'?r[2]<870:r[2]>=870))return;const st=String(r[1]).replace(/\D/g,'');const o=by[st]||(by[st]={n:0,f:0,pg:0,p:{}});o.n++;o.f+=r[4]?1:0;o.pg+=r[3]||0;o.p[r[0]]=(o.p[r[0]]||0)+1});
+  const who={};Object.entries((fStn&&fStn.r)||{}).forEach(([k,v])=>{for(const st of [v.st,v.st2].filter(Boolean)){const e=EMP[k];if(!e||(sh&&e.shift&&e.shift!=sh))continue;(who[String(st)]=who[String(st)]||[]).push(e.name)}});
+  const taken=new Set(L.map(([,r,c])=>r+'|'+c));let h='';
+  if(edit)for(let r=2;r<=19;r++)for(let c=1;c<=18;c++)if(!taken.has(r+'|'+c)&&!taken.has((r-1)+'|'+c))h+=`<div class="fc" data-r="${r}" data-c="${c}" style="grid-row:${r-1};grid-column:${c}" title="Move here"></div>`;
+  for(const [st,r,c] of L){const o=by[st]||{n:0,f:0,pg:0,p:{}},w=who[st]||[],pj=Object.entries(o.p).sort((a,b)=>b[1]-a[1])[0];
+    const hit=q&&(String(st).includes(q)||w.some(n=>n.toLowerCase().includes(q)));
+    h+=`<div class="fs ${pj?pj[0]:''}${o.n?'':' idle'}${hit?' hit':''}${fSel==st?' sel':''}" data-st="${st}" style="grid-row:${r-1}/span 2;grid-column:${c}" title="Station ${st}${w.length?' · '+esc(w.join(', ')):''}"><b>${st}</b><span class="who">${w.length?esc(w.map(n=>n.split(' ')[0]).join(', ')):'<span class="dim">—</span>'}</span><span class="num">${o.n} bk${o.f?` · <em>${o.f} QC</em>`:''}</span></div>`}
+  $('#fMap').innerHTML=h;
+  $('#fBar').classList.toggle('hidden',edit);$('#fEditBar').classList.toggle('hidden',!edit);$('#fEdit').classList.toggle('hidden',edit||!canWrite);$('#fDel').disabled=!fSel}
+function fLoad(){if(!$('#fDay').value)$('#fDay').value=today;const d=$('#fDay').value;fUn.forEach(u=>u&&u());
+  fUn=[db.doc('flr/layout').onSnapshot(s=>{FLR=s.exists?s.data():null;renderFloor()},()=>{}),
+   db.doc('trc/'+d).onSnapshot(s=>{fTrc=s.exists?s.data():null;renderFloor()},()=>{}),
+   db.doc('stn/'+d).onSnapshot(s=>{fStn=s.exists?s.data():null;renderFloor()},()=>{})];renderFloor()}
+$('#fDay').addEventListener('change',fLoad);['fShift','fQ'].forEach(i=>$('#'+i).addEventListener('input',renderFloor));
+$('#fEdit').onclick=()=>{fEditL=fLayout().map(x=>x.slice());fSel=null;renderFloor()};
+$('#fCancel').onclick=()=>{fEditL=null;fSel=null;renderFloor()};
+$('#fSave').onclick=async()=>{try{await db.doc('flr/layout').set({k:'layout',s:fEditL});FLR={k:'layout',s:fEditL};fEditL=null;fSel=null;renderFloor();show('Floor layout saved',true)}catch(e){show('Could not save: '+e.message)}};
+$('#fAdd').onclick=()=>{const n=+$('#fAddN').value.replace(/\D/g,'');if(!n)return;if(fEditL.some(x=>x[0]==n))return show('Station '+n+' is already on the map.');
+  const taken=new Set(fEditL.flatMap(([,r,c])=>[r+'|'+c,(r+1)+'|'+c]));let spot=null;for(let r=2;r<=18&&!spot;r++)for(let c=1;c<=18&&!spot;c++)if(!taken.has(r+'|'+c)&&!taken.has((r+1)+'|'+c))spot=[r,c];
+  if(!spot)return show('No room left on the map.');fEditL.push([n,...spot]);fSel=n;$('#fAddN').value='';renderFloor();show('Added '+n+'. Click an empty spot to place it.',true)};
+$('#fDel').onclick=()=>{if(!fSel)return;fEditL=fEditL.filter(x=>x[0]!=fSel);fSel=null;renderFloor()};
+$('#fMap').addEventListener('click',e=>{const t=e.target.closest('.fs'),c=e.target.closest('.fc');
+  if(fEditL){if(t){fSel=fSel==+t.dataset.st?null:+t.dataset.st;renderFloor()}else if(c&&fSel){const r=+c.dataset.r,cc=+c.dataset.c;
+    if(fEditL.some(([s2,r2,c2])=>s2!=fSel&&c2==cc&&Math.abs(r2-r)<2))return show('Not enough room there.');fEditL=fEditL.map(x=>x[0]==fSel?[x[0],r,cc]:x);renderFloor()}return}
+  if(t){const st=t.dataset.st,ts=t.getAttribute('title');show(ts,true)}});
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
   if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}
@@ -1171,6 +1231,7 @@ window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
   if(col=='emp'){if(!b)return 'Roster: added '+(a&&a.name);if(!a)return 'Roster: removed '+b.name;
     const f=Object.keys({...b,...a}).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>k+' '+(b[k]??'—')+' → '+(a[k]??'—'));return 'Roster: '+a.name+(f.length?' · '+f.join(', '):'')}
   if(col=='usr'){if(!b)return 'Users: added '+a.name+' ('+ROLE[a.role]+')';const f=[];if(a.role!==b.role)f.push('role '+ROLE[b.role]+' → '+ROLE[a.role]);if(a.pin!==b.pin)f.push('PIN changed');if(a.active!==b.active)f.push(a.active===false?'turned off':'turned on');return 'Users: '+a.name+(f.length?' · '+f.join(', '):'')}
+  if(col=='flr')return 'Floor map: layout updated ('+((a||{}).s||[]).length+' scanners)';
   if(col=='rsc'){const r=a||b;return 'Quality: '+r.k+(a?' marked rescanned':' unmarked as rescanned')}
   if(col=='saf'){const r=a||b;return 'Safety: injury report for '+(r.name||'?')+' on '+(r.date?fmtD(r.date):'?')+(!b?' added':!a?' deleted':' updated')}
   if(col=='trn'){const e=a||b;const f=TDEP.filter(d=>(b&&b[d[0]])!==(a&&a[d[0]])).map(d=>d[1]+' '+(TLBL[b&&b[d[0]]]||'not set')+' → '+(TLBL[a&&a[d[0]]]||'not set'));return 'Training: '+nm(e.k)+(f.length?' · '+f.join(', '):'')}
@@ -1209,7 +1270,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','quality','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','quality','floor','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>
