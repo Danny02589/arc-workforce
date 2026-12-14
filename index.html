@@ -170,10 +170,14 @@ textarea{min-height:90px;width:100%}
 .fmap .fc{border:1px dashed var(--line);border-radius:8px;background:transparent;cursor:pointer}.fmap .fc:hover{border-color:var(--g);background:light-dark(#e9f7ee,#163024)}
 .fmap .fs{grid-row:span 2;border-radius:10px;border:1px solid var(--line);border-top:5px solid var(--fp,#9aa7b6);background:var(--card);padding:4px 6px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font-size:11px;line-height:1.2;box-shadow:0 1px 2px #0001}
 .fmap .fs b{font-size:17px;font-weight:800}.fmap .fs .who{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fmap .fs .num{color:var(--mut);white-space:nowrap}.fmap .fs .num em{font-style:normal;color:var(--pki,#c0392b);font-weight:700}
-.fmap .fs.idle{opacity:.55}.fmap .fs.hit{outline:3px solid var(--g);outline-offset:1px}.fmap .fs.sel{outline:3px dashed var(--g);outline-offset:1px}
+.fmap .fs.open{background:transparent;border:2px dashed light-dark(#c3ccd8,#3a4a60);border-top:5px solid var(--fp,#c3ccd8);box-shadow:none}.fmap .fs.open b{color:var(--mut)}.fmap .fs.open .who{color:var(--mut);font-weight:700}
+.fmap .fs.asg{background:light-dark(#e6f6ea,#163024);border:2px solid #2e9d55;border-top:5px solid var(--fp,#2e9d55)}.fmap .fs.asg .who{color:light-dark(#1d6b3a,#8fe0a8);font-weight:800}
+.fmap .fs.warn{background:light-dark(#fff4dc,#3a2e12);border:2px solid #e0a100;border-top:5px solid var(--fp,#e0a100)}.fmap .fs.warn .who{color:light-dark(#8a5a00,#ffd27a);font-weight:800}
+.fcount{margin:0 0 8px;color:var(--mut)}.fcount b{color:var(--ink)}.fcount b.ca{color:#2e9d55}.fcount b.cw{color:#c98a00}.fmap .fs.hit{outline:3px solid var(--g);outline-offset:1px}.fmap .fs.sel{outline:3px dashed var(--g);outline-offset:1px}
 .fs.H,.fk.H{--fp:#6aa8ff}.fs.P,.fk.P{--fp:#ff8fb1}.fs.E,.fk.E{--fp:#f1c232}
 .fsh{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:18px;align-self:center}.fsh button{font:inherit;font-weight:700;font-size:15px;padding:8px 18px;border:0;background:var(--card);color:var(--mut);cursor:pointer;min-height:40px}.fsh button+button{border-left:1px solid var(--line)}.fsh button.on{background:var(--g);color:#fff}
 .ahist{width:100%;border-collapse:collapse;font-size:13px}.ahist th{text-align:left;font-size:11px;color:var(--mut);padding:4px}.ahist td{padding:3px 4px}.ahist input{min-height:32px;padding:4px 6px}
+.fk.asg{background:#2e9d55}.fk.open{background:transparent;border:2px dashed #b0bac8;width:9px;height:9px}.fk.warn{background:#e0a100}
 .fk{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--fp,#9aa7b6);margin:0 4px 0 10px;vertical-align:-1px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
@@ -405,8 +409,8 @@ tr.off td{opacity:.6}
       <button class="btn" id="fDel" disabled>Remove selected</button>
       <span style="flex:1"></span><button class="btn" id="fCancel">Cancel</button><button class="btn pri" id="fSave">Save layout</button>
     </div>
-    <div class="fmap-wrap"><div class="fmap" id="fMap"></div></div>
-    <p class="note"><span class="fk H"></span>Hubble <span class="fk P"></span>Press <span class="fk E"></span>Egret <span class="fk"></span>No scans · Click a station to put a scanner on it.</p>
+    <p class="fcount" id="fCount"></p><div class="fmap-wrap"><div class="fmap" id="fMap"></div></div>
+    <p class="note"><span class="fk asg"></span>Assigned <span class="fk open"></span>Open <span class="fk warn"></span>Scanning, no one assigned · Top edge: <span class="fk H"></span>Hubble <span class="fk P"></span>Press <span class="fk E"></span>Egret · Click a station to put a scanner on it.</p>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -1121,12 +1125,14 @@ function renderFloor(){if(!$('#fMap'))return;const L=fLayout(),edit=!!fEditL,sh=
   const isToday=($('#fDay').value||today)==today,nm=nowHM(),who={};
   Object.entries((fStn&&fStn.r)||{}).forEach(([k,v])=>{const e=EMP[k];if(!e||(sh&&e.shift&&e.shift!=sh))return;
     for(const [st,f,t] of segOf(v)){if(isToday&&(effF(k,f)>nm||(t&&t<=nm)))continue;const w=who[st]||(who[st]=[]);if(!w.includes(e.name))w.push(e.name)}});
-  const taken=new Set(L.map(([,r,c])=>r+'|'+c));let h='';
+  const taken=new Set(L.map(([,r,c])=>r+'|'+c));let h='',nA=0,nW=0;
   if(edit)for(let r=2;r<=19;r++)for(let c=1;c<=18;c++)if(!taken.has(r+'|'+c)&&!taken.has((r-1)+'|'+c))h+=`<div class="fc" data-r="${r}" data-c="${c}" style="grid-row:${r-1};grid-column:${c}" title="Move here"></div>`;
   for(const [st,r,c] of L){const o=by[st]||{n:0,f:0,pg:0,p:{}},w=who[st]||[],pj=Object.entries(o.p).sort((a,b)=>b[1]-a[1])[0];
     const hit=q&&(String(st).includes(q)||w.some(n=>n.toLowerCase().includes(q)));
-    h+=`<div class="fs ${pj?pj[0]:''}${o.n?'':' idle'}${hit?' hit':''}${fSel==st?' sel':''}" data-st="${st}" style="grid-row:${r-1}/span 2;grid-column:${c}" title="Station ${st}${w.length?' · '+esc(w.join(', ')):''}"><b>${st}</b><span class="who">${w.length?esc(w.map(n=>n.split(' ')[0]).join(', ')):'<span class="dim">—</span>'}</span><span class="num">${o.n} bk${o.f?` · <em>${o.f} QC</em>`:''}</span></div>`}
+    const asg=w.length>0,cls=asg?' asg':o.n&&isToday?' warn':' open';nA+=asg?1:0;nW+=!asg&&o.n&&isToday?1:0;
+    h+=`<div class="fs ${pj?pj[0]:''}${cls}${hit?' hit':''}${fSel==st?' sel':''}" data-st="${st}" style="grid-row:${r-1}/span 2;grid-column:${c}" title="Station ${st}${w.length?' · '+esc(w.join(', ')):''}"><b>${st}</b><span class="who">${asg?esc(w.map(n=>n.split(' ')[0]).join(', ')):o.n&&isToday?'Nobody':'Open'}</span><span class="num">${o.n} bk${o.f?` · <em>${o.f} QC</em>`:''}</span></div>`}
   $('#fMap').innerHTML=h;
+  $('#fCount').innerHTML=edit?'':`<b class="ca">${nA}</b> assigned · <b>${L.length-nA-nW}</b> open${nW?` · <b class="cw">${nW}</b> scanning with no one assigned`:''}`;
   $('#fBar').classList.toggle('hidden',edit);$('#fEditBar').classList.toggle('hidden',!edit);$('#fEdit').classList.toggle('hidden',edit||!canWrite);$('#fDel').disabled=!fSel}
 function fLoad(){if(!$('#fDay').value)$('#fDay').value=today;const d=$('#fDay').value;fUn.forEach(u=>u&&u());
   fUn=[db.doc('flr/layout').onSnapshot(s=>{FLR=s.exists?s.data():null;renderFloor()},()=>{}),
