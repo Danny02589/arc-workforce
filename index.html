@@ -172,6 +172,7 @@ textarea{min-height:90px;width:100%}
 .fmap .fs b{font-size:17px;font-weight:800}.fmap .fs .who{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fmap .fs .num{color:var(--mut);white-space:nowrap}.fmap .fs .num em{font-style:normal;color:var(--pki,#c0392b);font-weight:700}
 .fmap .fs.idle{opacity:.55}.fmap .fs.hit{outline:3px solid var(--g);outline-offset:1px}.fmap .fs.sel{outline:3px dashed var(--g);outline-offset:1px}
 .fs.H,.fk.H{--fp:#6aa8ff}.fs.P,.fk.P{--fp:#ff8fb1}.fs.E,.fk.E{--fp:#f1c232}
+.fsh{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:18px;align-self:center}.fsh button{font:inherit;font-weight:700;font-size:15px;padding:8px 18px;border:0;background:var(--card);color:var(--mut);cursor:pointer;min-height:40px}.fsh button+button{border-left:1px solid var(--line)}.fsh button.on{background:var(--g);color:#fff}
 .ahist{width:100%;border-collapse:collapse;font-size:13px}.ahist th{text-align:left;font-size:11px;color:var(--mut);padding:4px}.ahist td{padding:3px 4px}.ahist input{min-height:32px;padding:4px 6px}
 .fk{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--fp,#9aa7b6);margin:0 4px 0 10px;vertical-align:-1px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
@@ -393,10 +394,9 @@ tr.off td{opacity:.6}
   </section>
 
   <section id="v-floor" class="panel hidden">
-    <div class="hd"><h1>Floor map</h1><button class="btn" id="fEdit">Edit layout</button></div>
+    <div class="hd"><h1>Floor map</h1><div class="fsh" role="group" aria-label="Shift" id="fShiftG"><button type="button" data-s="1st">1st shift</button><button type="button" data-s="2nd">2nd shift</button><button type="button" data-s="">Both</button></div><input type="hidden" id="fShift"><span style="flex:1"></span><button class="btn" id="fEdit">Edit layout</button></div>
     <div class="bar" id="fBar">
       <label>Day<input type="date" id="fDay"></label>
-      <label>Shift<select id="fShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
       <label>Find<input id="fQ" placeholder="Station or name"></label>
     </div>
     <div class="bar hidden" id="fEditBar">
@@ -1132,7 +1132,11 @@ function fLoad(){if(!$('#fDay').value)$('#fDay').value=today;const d=$('#fDay').
   fUn=[db.doc('flr/layout').onSnapshot(s=>{FLR=s.exists?s.data():null;renderFloor()},()=>{}),
    db.doc('trc/'+d).onSnapshot(s=>{fTrc=s.exists?s.data():null;renderFloor()},()=>{}),
    db.doc('stn/'+d).onSnapshot(s=>{fStn=s.exists?s.data():null;renderFloor()},()=>{})];renderFloor()}
-$('#fDay').addEventListener('change',fLoad);['fShift','fQ'].forEach(i=>$('#'+i).addEventListener('input',renderFloor));
+$('#fDay').addEventListener('change',fLoad);$('#fQ').addEventListener('input',renderFloor);
+// shift toggle at the top: starts on the shift that's working now (2nd from 2:30 PM)
+const fSetShift=v=>{$('#fShift').value=v;$('#fShiftG').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.s==v));renderFloor()};
+$('#fShiftG').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(b)fSetShift(b.dataset.s)});
+{const d=new Date(),m=d.getHours()*60+d.getMinutes();$('#fShift').value=m>=870?'2nd':m>=240?'1st':'2nd';$('#fShiftG').querySelector(`button[data-s="${$('#fShift').value}"]`).classList.add('on')}
 $('#fEdit').onclick=()=>{fEditL=fLayout().map(x=>x.slice());fSel=null;renderFloor()};
 $('#fCancel').onclick=()=>{fEditL=null;fSel=null;renderFloor()};
 $('#fSave').onclick=async()=>{try{await db.doc('flr/layout').set({k:'layout',s:fEditL});FLR={k:'layout',s:fEditL};fEditL=null;fSel=null;renderFloor();show('Floor layout saved',true)}catch(e){show('Could not save: '+e.message)}};
