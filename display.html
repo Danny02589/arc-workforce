@@ -230,6 +230,8 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
 // 2nd shift starts at SPLIT (minutes after midnight; Austin 2:30 PM). Hours run from that minute past the hour: bucket h = h:30 to (h+1):30
 const SPLIT=870,HOFF=SPLIT%60,blab=h=>{h=((h%24)+24)%24;return (h%12||12)+(HOFF?':'+String(HOFF).padStart(2,'0'):'')+(h<12?' AM':' PM')};
+// 1st shift's books-per-hour chart runs on the hour from the shift start (scans before it count in the first hour)
+const FIRST_START=6;
 const UPD_NOTE='Next update at half past',FIRST_UPD='7:30 AM';
 let day=U.get('date')||ymd(new Date());
 let TRC=null,unsub=null;
@@ -308,16 +310,17 @@ function render(){
     M.innerHTML=`<div class="secs" style="--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,(f.w||9e9)*.13,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,120)))}px;--lb:${Math.round(Math.max(8,Math.min(s*.1,(f.w||9e9)*.055,20)))}px;--shh:${Math.round(Math.max(18,s*.22))}px">${secs.map(x=>{x.items.sort((a,b)=>+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
       return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="tiles" style="--cols:${f.c};--rows:${r}">${x.items.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('p_tired'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}<div class="h"><span class="st">${esc(o.st)}</span></div>
       <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmtK(o.pg)}</b><span>Pages</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC</span></div></div></div>`).join('')}</div></section>`}).join('')}</div>`}
-  const hb={};for(const r of rows){const h=Math.floor((r[2]-HOFF)/60);if(h<endH)hb[h]=(hb[h]||0)+1}
-  const hs=Object.keys(hb).map(Number);let h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);
-  // 2nd shift's chart starts at its first hour (2:30 block at Austin); 1st shift's ends with the hour before
-  const sH=Math.floor((SPLIT-HOFF)/60);if(CFG.shift=='2nd'){h0=Math.max(h0,sH);h1=Math.max(h1,h0)}else if(CFG.shift=='1st'){h1=Math.min(h1,sH-1);h0=Math.min(h0,h1)}const mx=Math.max(1,...Object.values(hb));
+  const f1=CFG.shift=='1st',cO=f1?0:HOFF,cEnd=Math.floor((endMin-cO)/60),clab=h=>{h=((h%24)+24)%24;return (h%12||12)+(cO?':'+String(cO).padStart(2,'0'):'')+(h<12?'a':'p')};
+  const hb={};for(const r of rows){let h=Math.floor((r[2]-cO)/60);if(f1)h=Math.max(h,FIRST_START);if(h<cEnd)hb[h]=(hb[h]||0)+1}
+  const hs=Object.keys(hb).map(Number);let h0=hs.length?Math.min(...hs):Math.max(0,cEnd-1),h1=Math.max(cEnd-1,h0);
+  // 2nd shift's chart starts at its first hour (2:30 block at Austin); 1st shift's runs on the hour from FIRST_START to the shift change
+  const sH=Math.floor((SPLIT-HOFF)/60);if(CFG.shift=='2nd'){h0=Math.max(h0,sH);h1=Math.max(h1,h0)}else if(f1){h0=FIRST_START;h1=Math.max(h0,Math.min(h1,Math.floor((SPLIT-1)/60)))}const mx=Math.max(1,...Object.values(hb));
   $('#chLb').textContent='Books per hour'+(CFG.shift?' · '+CFG.shift+' shift':'');
   const WALK=SCREEN=='2'?'p_briefcase':'p_ladder';if(!$('.walker')&&IMG[WALK])$('.chart').insertAdjacentHTML('beforeend',fig(WALK,SCREEN=='2'?'walker rev':'walker'));
   const lastH=hb[endH-1]||0,prevBest=Math.max(0,...Object.entries(hb).filter(([h])=>+h<endH-1).map(([,v])=>v));
   if(pulled&&lastH>0&&lastH>prevBest&&Object.keys(hb).length>1&&lastParty!==day+endH+SCREEN){lastParty=day+endH+SCREEN;party('Best hour of the day! '+fmt(lastH)+' books, '+hl)}
   const champ=[...list].sort((a,b)=>b.h-a.h)[0];
-  $('#bars').innerHTML=tot?[...Array(h1-h0+1)].map((_,i)=>{const h=h0+i,v=hb[h]||0;return `<div class="bar${h==endH-1?' last':''}"><em>${v?fmt(v):''}</em><i style="height:${Math.round(v/mx*100)}%"></i><span>${blab(h).replace(' AM','a').replace(' PM','p')}</span></div>`}).join(''):'';
+  $('#bars').innerHTML=tot?[...Array(h1-h0+1)].map((_,i)=>{const h=h0+i,v=hb[h]||0;return `<div class="bar${h==cEnd-1?' last':''}"><em>${v?fmt(v):''}</em><i style="height:${Math.round(v/mx*100)}%"></i><span>${clab(h)}</span></div>`}).join(''):'';
 }
 })();
 </script>
