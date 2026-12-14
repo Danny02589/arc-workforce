@@ -172,6 +172,7 @@ textarea{min-height:90px;width:100%}
 .fmap .fs b{font-size:17px;font-weight:800}.fmap .fs .who{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fmap .fs .num{color:var(--mut);white-space:nowrap}.fmap .fs .num em{font-style:normal;color:var(--pki,#c0392b);font-weight:700}
 .fmap .fs.idle{opacity:.55}.fmap .fs.hit{outline:3px solid var(--g);outline-offset:1px}.fmap .fs.sel{outline:3px dashed var(--g);outline-offset:1px}
 .fs.H,.fk.H{--fp:#6aa8ff}.fs.P,.fk.P{--fp:#ff8fb1}.fs.E,.fk.E{--fp:#f1c232}
+.ahist{width:100%;border-collapse:collapse;font-size:13px}.ahist th{text-align:left;font-size:11px;color:var(--mut);padding:4px}.ahist td{padding:3px 4px}.ahist input{min-height:32px;padding:4px 6px}
 .fk{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--fp,#9aa7b6);margin:0 4px 0 10px;vertical-align:-1px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
@@ -576,10 +577,13 @@ tr.off td{opacity:.6}
 <dialog id="aDlg"><form method="dialog">
   <h2 id="aTitle">Station</h2>
   <p id="aNow" style="margin:0 0 10px"></p>
-  <div class="grid2"><label>Scanner<select id="aWho"></select></label><label>From<input type="time" id="aAt"></label></div>
-  <p class="note" style="margin:8px 0">They take the station from that time. Whoever is on it now comes off it then, and the scanner leaves any other station.</p>
-  <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:14px 0 4px">Today on this station</h3><ul id="aHist" style="margin:0;padding-left:18px"></ul>
-  <div class="acts"><button class="btn" id="aClear" style="margin-right:auto">Take everyone off</button><button class="btn" value="cancel">Close</button><button class="btn pri" id="aGo">Assign</button></div>
+  <div class="grid2"><label>Scanner<select id="aWho"></select></label><label>What time did they start here?*<input type="time" id="aAt" required></label></div>
+  <div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn sm" id="aNowB">Now</button><button type="button" class="btn sm" id="aShiftB">Start of their shift</button></div>
+  <p class="note" style="margin:8px 0">Books scanned here from that time are credited to them. Whoever is on it comes off at that time, and the scanner leaves any other station.</p>
+  <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:14px 0 4px">Today on this station</h3>
+  <table class="ahist"><thead><tr><th>Scanner</th><th>Started</th><th>Left</th></tr></thead><tbody id="aHist"></tbody></table>
+  <p class="note" style="margin:6px 0 0">Wrong time? Change it in the list and click Save times.</p>
+  <div class="acts"><button class="btn" id="aClear" style="margin-right:auto">Take everyone off</button><button class="btn" id="aFix">Save times</button><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn pri" id="aGo">Assign</button></div>
 </form></dialog>
 <dialog id="sfDlg" style="max-width:none;width:min(900px,96vw)"><form method="dialog" id="sfForm">
   <h2 id="sfTitle">First Report of Injury</h2>
@@ -1143,30 +1147,39 @@ $('#fMap').addEventListener('click',e=>{const t=e.target.closest('.fs'),c=e.targ
 // ---------- live station assignment from the floor map
 let aSt=null;
 function aOpen(st){aSt=String(st);const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},nm=nowHM();
-  const hist=[];Object.entries(r).forEach(([k,v])=>segOf(v).forEach(([s2,f,t])=>{if(s2==aSt)hist.push({k,f,t})}));hist.sort((a,b)=>(a.f||'').localeCompare(b.f||''));
+  const hist=[];Object.entries(r).forEach(([k,v])=>segOf(v).forEach(([s2,f,t],i)=>{if(s2==aSt)hist.push({k,i,f,t})}));
   hist.sort((a,b)=>effF(a.k,a.f).localeCompare(effF(b.k,b.f)));const on=hist.filter(h=>!h.t&&(effF(h.k,h.f)<=nm||d!=today)).pop();
   $('#aTitle').textContent='Station '+aSt;$('#aNow').innerHTML=on?`On it now: <b>${esc((EMP[on.k]||{}).name||on.k)}</b>${' since '+esc(hm12(effF(on.k,on.f)))}`:'Nobody on it right now.';
-  $('#aHist').innerHTML=hist.length?hist.map(h=>`<li>${esc((EMP[h.k]||{}).name||h.k)} · ${esc(hm12(effF(h.k,h.f)))} – ${h.t?esc(hm12(h.t)):'now'}</li>`).join(''):'<li class="dim">No one assigned today.</li>';
+  const dis=canWrite?'':' disabled';
+  $('#aHist').innerHTML=hist.length?hist.map(h=>`<tr data-k="${esc(h.k)}" data-i="${h.i}"><td>${esc((EMP[h.k]||{}).name||h.k)}</td><td><input type="time" class="hf" value="${esc(effF(h.k,h.f))}"${dis}></td><td><input type="time" class="ht" value="${esc(h.t||'')}"${dis} title="Leave empty while they're still on it"></td></tr>`).join(''):'<tr><td colspan="3" class="dim">No one assigned today.</td></tr>';
+  $('#aFix').disabled=!hist.length||!canWrite;
   const off=new Set(Object.entries((dayDocFor(d)||{}).r||{}).filter(([,v])=>OFFS.includes(v.s)).map(([k])=>k));
   $('#aWho').innerHTML='<option value="">Pick a scanner…</option>'+active().filter(e=>!off.has(e.k)).map(e=>{const c=curSt(r[e.k]);return `<option value="${esc(e.k)}">${esc(e.name)} · ${esc(e.shift||'')}${c?' · on '+esc(c):''}</option>`}).join('');
-  $('#aAt').value=d==today?nm:'';$('#aClear').disabled=!on||!canWrite;$('#aGo').disabled=!canWrite;$('#aDlg').showModal()}
+  $('#aAt').value='';$('#aClear').disabled=!on||!canWrite;$('#aGo').disabled=!canWrite;$('#aDlg').showModal()}
 const dayDocFor=d=>d==($('#dDate')&&$('#dDate').value)?dayDoc:null;
 async function aAssign(k,st,at){const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},ch={};
-  // someone put on ahead of their shift (2nd shift lined up at 1 PM) takes over at their shift start, not now
-  if(k&&!segOf(r[k]).length){const s0=effF(k,'');if(at<s0)at=s0}
+
   // whoever is on the station now comes off it at that time
   for(const [k2,v] of Object.entries(r)){if(k2==k)continue;const g=segOf(v);let hit=false;for(const x of g)if(x[0]==st&&!x[2]&&(!x[1]||x[1]<=at)){x[2]=at;hit=true}if(hit)ch[k2]=g}
   if(k){const g=segOf(r[k]);const o=g.filter(x=>!x[2]).pop();
     if(o&&o[0]==st)return Object.keys(ch).length?aSave(d,ch):show((EMP[k]||{}).name+' is already on '+st,true);
-    for(const x of g)if(!x[2]&&(!x[1]||x[1]<=at))x[2]=at;
+    // leaving their open station at that time (an open station that starts later was a mistake and is dropped)
+    for(let i=g.length-1;i>=0;i--){const x=g[i];if(x[2])continue;if(x[1]&&x[1]>at)g.splice(i,1);else x[2]=at}
     // first station of the day at the start of their shift: no start time needed
-    const late=toMin(at)>toMin(effF(k,''))+30;// put on within 30 min of their shift start: counts from the start
-    g.push([st,g.length||late?at:'','']);ch[k]=g}
+    g.push([st,at,'']);ch[k]=g}
   await aSave(d,ch)}
 async function aSave(d,ch){for(const [k,g] of Object.entries(ch)){const clean=g.filter(x=>!(x[1]&&x[2]&&x[1]>=x[2]));await setStn(d,k,clean.length?{seg:clean}:null)}}
-$('#aGo').onclick=async ev=>{ev.preventDefault();const k=$('#aWho').value,at=$('#aAt').value||nowHM();if(!k)return show('Pick who is on station '+aSt+'.');
+$('#aNowB').onclick=()=>{$('#aAt').value=nowHM()};
+$('#aShiftB').onclick=()=>{const k=$('#aWho').value;$('#aAt').value=k?effF(k,''):'06:00'};
+$('#aFix').onclick=async ev=>{ev.preventDefault();const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},ch={};
+  for(const tr of $('#aHist').querySelectorAll('tr[data-k]')){const k=tr.dataset.k,i=+tr.dataset.i,f=tr.querySelector('.hf').value,t=tr.querySelector('.ht').value;
+    if(!f)return show('Every row needs a start time.');if(t&&t<=f)return show((EMP[k]||{}).name+': the time they left has to be after they started.');
+    const g=ch[k]||(ch[k]=segOf(r[k]));if(g[i])g[i]=[g[i][0],f,t]}
+  try{await aSave(d,ch);$('#aDlg').close();show('Times saved for station '+aSt,true)}catch(e){show('Could not save: '+e.message)}};
+$('#aGo').onclick=async ev=>{ev.preventDefault();const k=$('#aWho').value,at=$('#aAt').value;if(!k)return show('Pick who is on station '+aSt+'.');
+  if(!at){$('#aAt').focus();return show('What time did '+EMP[k].name+' start on station '+aSt+'?')}
   try{await aAssign(k,aSt,at);$('#aDlg').close();show(EMP[k].name+' on station '+aSt+' from '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
-$('#aClear').onclick=async ev=>{ev.preventDefault();const at=$('#aAt').value||nowHM();try{await aAssign(null,aSt,at);$('#aDlg').close();show('Station '+aSt+' cleared at '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
+$('#aClear').onclick=async ev=>{ev.preventDefault();const at=$('#aAt').value||nowHM();if(!confirm('Take everyone off station '+aSt+' at '+hm12(at)+'?'))return;try{await aAssign(null,aSt,at);$('#aDlg').close();show('Station '+aSt+' cleared at '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
   if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}
