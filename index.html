@@ -715,7 +715,8 @@ const firstName=k=>EMP[k]?EMP[k].name.split(' ')[0]:'?';
 // live station segments (floor map): a.seg = [[station, "HH:MM" from, "HH:MM" to or "" while on it]]; older entries use st/fr/st2/at
 const segOf=a=>!a?[]:Array.isArray(a.seg)&&a.seg.length?a.seg.map(x=>x.slice()):a.st?(a.st2&&a.at?[[String(a.st),a.fr||'',a.at],[String(a.st2),a.at,'']]:[[String(a.st),a.fr||'',a.at||'']]):[];
 const effF=(k,f)=>f||((EMP[k]||{}).shift=='2nd'?'14:30':'06:00');// no start time = from the start of their shift
-const curSt=a=>{const g=segOf(a),o=g.filter(x=>!x[2]).pop();return o?o[0]:''};
+const effT=(k,f,t)=>t||((EMP[k]||{}).shift!='2nd'&&effF(k,f)<'14:30'?'14:30':'');// 1st shift stations reset at 2:30 PM unless put on from 2:30 (overtime)
+const curSt=(a,k)=>{const g=segOf(a),nm=nowHM(),o=g.filter(x=>{const t=k?effT(k,x[1],x[2]):x[2];return !t||t>nm}).pop();return o?o[0]:''};
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 function stnText(a){if(!a)return '';if(a.tr)return 'training with '+firstName(a.tr);
   if(Array.isArray(a.seg)&&a.seg.length)return a.seg.map(([st,f,t])=>st+(f?' '+hm12(f):'')+(t?'–'+hm12(t):'')).join(' → ');let t=[];if(a.fr)t.push('from '+hm12(a.fr));if(a.st2)t.push('→ '+a.st2+(a.at?' at '+hm12(a.at):''));return t.join(' ')}
@@ -1125,7 +1126,7 @@ function renderFloor(){if(!$('#fMap'))return;const L=fLayout(),edit=!!fEditL,sh=
   const isToday=($('#fDay').value||today)==today,nm=nowHM(),who={};
   // today: whoever is on the station right now, whatever their roster shift; other days: whoever worked it during the chosen shift
   Object.entries((fStn&&fStn.r)||{}).forEach(([k,v])=>{const e=EMP[k];if(!e)return;
-    for(const [st,f,t] of segOf(v)){const ef=effF(k,f);if(isToday?(ef>nm||(t&&t<=nm)):(sh=='1st'&&ef>='14:30')||(sh=='2nd'&&t&&t<='14:30'))continue;const w=who[st]||(who[st]=[]);if(!w.includes(e.name))w.push(e.name)}});
+    for(const [st,f,t0] of segOf(v)){const ef=effF(k,f),t=effT(k,f,t0);if(isToday?(ef>nm||(t&&t<=nm)):(sh=='1st'&&ef>='14:30')||(sh=='2nd'&&t&&t<='14:30'))continue;const w=who[st]||(who[st]=[]);if(!w.includes(e.name))w.push(e.name)}});
   const taken=new Set(L.map(([,r,c])=>r+'|'+c));let h='',nA=0,nW=0;
   if(edit)for(let r=2;r<=19;r++)for(let c=1;c<=18;c++)if(!taken.has(r+'|'+c)&&!taken.has((r-1)+'|'+c))h+=`<div class="fc" data-r="${r}" data-c="${c}" style="grid-row:${r-1};grid-column:${c}" title="Move here"></div>`;
   for(const [st,r,c] of L){const o=by[st]||{n:0,f:0,pg:0,p:{}},w=who[st]||[],pj=Object.entries(o.p).sort((a,b)=>b[1]-a[1])[0];
@@ -1159,23 +1160,23 @@ $('#fMap').addEventListener('click',e=>{const t=e.target.closest('.fs'),c=e.targ
 let aSt=null;
 function aOpen(st){aSt=String(st);const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},nm=nowHM();
   const hist=[];Object.entries(r).forEach(([k,v])=>segOf(v).forEach(([s2,f,t],i)=>{if(s2==aSt)hist.push({k,i,f,t})}));
-  hist.sort((a,b)=>effF(a.k,a.f).localeCompare(effF(b.k,b.f)));const on=hist.filter(h=>!h.t&&(effF(h.k,h.f)<=nm||d!=today)).pop();
+  hist.sort((a,b)=>effF(a.k,a.f).localeCompare(effF(b.k,b.f)));const on=hist.filter(h=>{const t=effT(h.k,h.f,h.t);return (!t||(d==today&&t>nm))&&(effF(h.k,h.f)<=nm||d!=today)}).pop();
   $('#aTitle').textContent='Station '+aSt;$('#aNow').innerHTML=on?`On it now: <b>${esc((EMP[on.k]||{}).name||on.k)}</b>${' since '+esc(hm12(effF(on.k,on.f)))}`:'Nobody on it right now.';
   const dis=canWrite?'':' disabled';
-  $('#aHist').innerHTML=hist.length?hist.map(h=>`<tr data-k="${esc(h.k)}" data-i="${h.i}"><td>${esc((EMP[h.k]||{}).name||h.k)}</td><td><input type="time" class="hf" value="${esc(effF(h.k,h.f))}"${dis}></td><td><input type="time" class="ht" value="${esc(h.t||'')}"${dis} title="Leave empty while they're still on it"></td></tr>`).join(''):'<tr><td colspan="3" class="dim">No one assigned today.</td></tr>';
+  $('#aHist').innerHTML=hist.length?hist.map(h=>`<tr data-k="${esc(h.k)}" data-i="${h.i}"><td>${esc((EMP[h.k]||{}).name||h.k)}</td><td><input type="time" class="hf" value="${esc(effF(h.k,h.f))}"${dis}></td><td><input type="time" class="ht" value="${esc(h.t||'')}"${dis} placeholder="${esc(effT(h.k,h.f,''))}" title="${effT(h.k,h.f,'')?'Empty = off at the shift change (2:30 PM)':'Empty while they\'re still on it'}"></td></tr>`).join(''):'<tr><td colspan="3" class="dim">No one assigned today.</td></tr>';
   $('#aFix').disabled=!hist.length||!canWrite;
   const off=new Set(Object.entries((dayDocFor(d)||{}).r||{}).filter(([,v])=>OFFS.includes(v.s)).map(([k])=>k));
-  $('#aWho').innerHTML='<option value="">Pick a scanner…</option>'+active().filter(e=>!off.has(e.k)).map(e=>{const c=curSt(r[e.k]);return `<option value="${esc(e.k)}">${esc(e.name)} · ${esc(e.shift||'')}${c?' · on '+esc(c):''}</option>`}).join('');
+  $('#aWho').innerHTML='<option value="">Pick a scanner…</option>'+active().filter(e=>!off.has(e.k)).map(e=>{const c=curSt(r[e.k],e.k);return `<option value="${esc(e.k)}">${esc(e.name)} · ${esc(e.shift||'')}${c?' · on '+esc(c):''}</option>`}).join('');
   $('#aAt').value='';$('#aClear').disabled=!on||!canWrite;$('#aGo').disabled=!canWrite;$('#aDlg').showModal()}
 const dayDocFor=d=>d==($('#dDate')&&$('#dDate').value)?dayDoc:null;
 async function aAssign(k,st,at){const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},ch={};
 
   // whoever is on the station now comes off it at that time
-  for(const [k2,v] of Object.entries(r)){if(k2==k)continue;const g=segOf(v);let hit=false;for(const x of g)if(x[0]==st&&!x[2]&&(!x[1]||x[1]<=at)){x[2]=at;hit=true}if(hit)ch[k2]=g}
+  for(const [k2,v] of Object.entries(r)){if(k2==k)continue;const g=segOf(v);let hit=false;for(const x of g){const it=effT(k2,x[1],'');if(x[0]==st&&!x[2]&&effF(k2,x[1])<=at&&!(it&&it<=at)){x[2]=at;hit=true}}if(hit)ch[k2]=g}
   if(k){const g=segOf(r[k]);const o=g.filter(x=>!x[2]).pop();
     if(o&&o[0]==st)return Object.keys(ch).length?aSave(d,ch):show((EMP[k]||{}).name+' is already on '+st,true);
     // leaving their open station at that time (an open station that starts later was a mistake and is dropped)
-    for(let i=g.length-1;i>=0;i--){const x=g[i];if(x[2])continue;if(x[1]&&x[1]>at)g.splice(i,1);else x[2]=at}
+    for(let i=g.length-1;i>=0;i--){const x=g[i];if(x[2])continue;const it=effT(k,x[1],'');if(x[1]&&x[1]>at)g.splice(i,1);else if(!(it&&it<=at))x[2]=at}
     // first station of the day at the start of their shift: no start time needed
     g.push([st,at,'']);ch[k]=g}
   await aSave(d,ch)}

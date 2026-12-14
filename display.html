@@ -259,7 +259,7 @@ const segOf=a=>!a?[]:Array.isArray(a.seg)&&a.seg.length?a.seg:a.st?(a.st2&&a.at?
 const shortName=n=>{const p=String(n||'').trim().split(/\s+/);return p.length>1?p[0]+' '+p[p.length-1][0]+'.':p[0]||''};
 function whoOn(st){if(!SHOW_NAMES)return '';const live=day==ymd(new Date()),d=new Date(),nm=pad2(d.getHours())+':'+pad2(d.getMinutes());let best=null;
   for(const [k,v] of Object.entries(STNR))for(const [s2,f,t] of segOf(v)){if(String(s2)!=String(st))continue;
-    const ef=f||((EMPS[k]||{}).shift=='2nd'?'14:30':'06:00');if(live&&(ef>nm||(t&&t<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
+    const ef=f||((EMPS[k]||{}).shift=='2nd'?'14:30':'06:00'),te=t||((EMPS[k]||{}).shift!='2nd'&&ef<'14:30'?'14:30':'');if(live&&(ef>nm||(te&&te<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
   return best&&EMPS[best.k]?shortName(EMPS[best.k].name):''}
 function sub(){unsub&&unsub();unsub2&&unsub2();TRC=null;STNR={};unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));
   if(SHOW_NAMES)unsub2=db.doc('stn/'+day).onSnapshot(s=>{STNR=(s.exists&&s.data().r)||{};render()},()=>{});render()}
