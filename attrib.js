@@ -60,7 +60,8 @@
     for(const [k,a] of Object.entries(stn||{})){if(!a)continue;const e=emp[k]||{};
       const w0=e.shift=='2nd'?SHIFT2:DAY_START,w1=e.shift=='2nd'?DAY_START+1440:SHIFT2;
       // live assignments from the floor map: seg = [[station, from "HH:MM", to "HH:MM" or "" while still on it], ...]
-      if(Array.isArray(a.seg)&&a.seg.length){for(const [st,f,t] of a.seg){if(!st)continue;const s0=toMin(f),e0=toMin(t);seg.push({k,st:String(st),s:s0!=null?s0:w0,e:e0!=null?e0:w1,ex:s0!=null||e0!=null})}continue}
+      // a live station stays theirs until they're moved or taken off (people on overtime keep scanning into the next shift)
+      if(Array.isArray(a.seg)&&a.seg.length){for(const [st,f,t] of a.seg){if(!st)continue;const s0=toMin(f),e0=toMin(t);seg.push({k,st:String(st),s:s0!=null?s0:w0,e:e0!=null?e0:DAY_START+1440,ex:s0!=null||e0!=null})}continue}
       if(!a.st)continue;
       const fr=toMin(a.fr),at=toMin(a.at);const s0=fr!=null?fr:w0;
       if(a.st2&&at!=null){seg.push({k,st:String(a.st),s:s0,e:at,ex:fr!=null});seg.push({k,st:String(a.st2),s:at,e:w1,ex:true})}
