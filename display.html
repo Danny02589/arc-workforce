@@ -44,7 +44,7 @@
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -67,7 +67,7 @@
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -110,9 +110,9 @@ header .tag{background:var(--b);color:#fff;font-weight:800;font-size:2.4vmin;pad
 header .tag{color:#0c1f12}header .tag.s2{background:var(--h)}header .tag.v{background:var(--g);color:#0c1f12}
 header .upd{margin-left:auto;color:var(--mut);font-size:1.9vmin;text-align:right}
 header .upd b{color:var(--ink)}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(15vmin,1fr));gap:1.4vmin}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(15vmin,1fr));gap:1.4vmin}.kpi div{min-width:0;overflow:hidden;container-type:inline-size}.kpi b{white-space:nowrap}
 .kpi div{background:var(--card);border-radius:1.6vmin;padding:1.4vmin 1.8vmin}
-.kpi b{display:block;font-size:6.4vmin;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.kpi b{display:block;font-size:min(6.4vmin,30cqw);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
 .kpi span{color:var(--mut);font-size:1.6vmin;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .kpi .hr b{color:var(--g);text-shadow:var(--glow)}.kpi b{color:var(--ink)}.kpi .qc b{color:var(--r)}
 .main{min-height:0;overflow:hidden}
@@ -124,7 +124,7 @@ header .upd b{color:var(--ink)}
 .t .pj{font-size:1.5vmin;font-weight:800;color:var(--mut);letter-spacing:.08em}
 .t .n{display:grid;grid-template-columns:1fr 1.25fr .9fr;gap:.6vmin;align-items:end}.t .n>div{overflow:hidden}.t .n .hr b{font-size:calc(var(--fn,4.2vmin)*.8)}
 .t .n b{display:block;font-size:var(--fn,4.2vmin);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
-.t .n span{font-size:1.4vmin;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.t .n span{font-size:var(--lb,1.4vmin);color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
 .t .n .hr b{color:var(--g);text-shadow:var(--glow)}.t .n .qc b{color:var(--mut)}.t .n .qc.bad b{color:var(--r)}
 .t.idle{opacity:.45}
 .rank{display:grid;grid-template-columns:repeat(var(--cols,1),1fr);grid-template-rows:repeat(var(--rows,10),1fr);grid-auto-flow:column;gap:1vmin 2vmin;height:100%}
@@ -269,6 +269,9 @@ function party(text,st){if(!PARTY||matchMedia('(prefers-reduced-motion: reduce)'
   P.innerHTML=`<div class="ban">${fig('p_carry')}<span>${esc(text)}</span></div>`;
   for(let i=0;i<70;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=['#d6f25e','#8fcf55','#f1f8cf','#4fc3a1'][i%4];c.style.animationDuration=(3+Math.random()*3)+'s';c.style.animationDelay=Math.random()*1.5+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),8000)}
   setTimeout(()=>P.innerHTML='',6500)}
+// tile size for sections of tiles: every section starts a new row, so count each section's own rows (plus its heading)
+function fitSecs(counts,el,ratio,head){const W=el.clientWidth||1,H=el.clientHeight||1,mx=Math.max(1,...counts);let best={c:1,s:0,w:W,h:H};
+  for(let c=1;c<=mx;c++){const r=counts.reduce((a,n)=>a+Math.ceil(n/c),0)+counts.length*head;const w=W/c,h=H/r;const s=Math.min(w/ratio,h);if(s>best.s)best={c,s,w,h}}return best}
 function fit(n,el,ratio){const W=el.clientWidth||1,H=el.clientHeight||1;let best={c:1,r:n,s:0,h:H/n};
   for(let c=1;c<=Math.max(1,n);c++){const r=Math.ceil(n/c);const w=W/c,h=H/r;const s=Math.min(w/ratio,h);if(s>best.s)best={c,r,s,w,h}}return best}
 function render(){
@@ -301,10 +304,10 @@ function render(){
     const f=fit(list.length+secs.length*1.2,M,7);const hgt=f.h;const top=[...list].sort((a,b)=>b.h-a.h)[0];
     M.innerHTML=`<div class="secs" style="--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px;--shh:${Math.round(Math.max(18,Math.min(hgt*.38,44)))}px">${secs.map(x=>{x.items.sort((a,b)=>b.h-a.h||+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
       return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="rank" style="--cols:${f.c};--rows:${r}">${x.items.map((o,i)=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${esc(o.st)}<small>${PN[o.p].toUpperCase()}</small></span><span>${!o.h?fig('p_tired'):o===top?fig('p_thumbs','hop'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}</span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC · ':''}${fmt(o.n)} today</em></span></div>`).join('')}</div></section>`}).join('')}</div>`}
-  else{const f=fit(list.length+secs.length*.6,M,1.55);const s=f.s;const top=[...list].sort((a,b)=>b.h-a.h)[0];
-    M.innerHTML=`<div class="secs" style="--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,(f.w||9e9)*.13,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,120)))}px;--shh:${Math.round(Math.max(18,s*.22))}px">${secs.map(x=>{x.items.sort((a,b)=>+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
+  else{const f=fitSecs(secs.map(x=>x.items.length),M,1.55,.6);const s=f.s;const top=[...list].sort((a,b)=>b.h-a.h)[0];
+    M.innerHTML=`<div class="secs" style="--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,(f.w||9e9)*.13,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,120)))}px;--lb:${Math.round(Math.max(8,Math.min(s*.1,(f.w||9e9)*.055,20)))}px;--shh:${Math.round(Math.max(18,s*.22))}px">${secs.map(x=>{x.items.sort((a,b)=>+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
       return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="tiles" style="--cols:${f.c};--rows:${r}">${x.items.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('p_tired'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}<div class="h"><span class="st">${esc(o.st)}</span></div>
-      <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmtK(o.pg)}</b><span>Pages</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC err</span></div></div></div>`).join('')}</div></section>`}).join('')}</div>`}
+      <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmtK(o.pg)}</b><span>Pages</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC</span></div></div></div>`).join('')}</div></section>`}).join('')}</div>`}
   const hb={};for(const r of rows){const h=Math.floor((r[2]-HOFF)/60);if(h<endH)hb[h]=(hb[h]||0)+1}
   const hs=Object.keys(hb).map(Number);let h0=hs.length?Math.min(...hs):Math.max(0,endH-1),h1=Math.max(endH-1,h0);
   // 2nd shift's chart starts at its first hour (2:30 block at Austin); 1st shift's ends with the hour before
