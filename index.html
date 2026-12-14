@@ -405,7 +405,7 @@ tr.off td{opacity:.6}
       <span style="flex:1"></span><button class="btn" id="fCancel">Cancel</button><button class="btn pri" id="fSave">Save layout</button>
     </div>
     <div class="fmap-wrap"><div class="fmap" id="fMap"></div></div>
-    <p class="note"><span class="fk H"></span>Hubble <span class="fk P"></span>Press <span class="fk E"></span>Egret <span class="fk"></span>No scans · Click a scanner to see who's on it.</p>
+    <p class="note"><span class="fk H"></span>Hubble <span class="fk P"></span>Press <span class="fk E"></span>Egret <span class="fk"></span>No scans · Click a station to put a scanner on it.</p>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -573,6 +573,14 @@ tr.off td{opacity:.6}
   <div class="scroll"><table><thead><tr><th style="width:36px"></th><th>NGTeco ID</th><th>Name</th><th>Agency</th><th>Shift</th></tr></thead><tbody id="uRows"></tbody></table></div>
   <div class="acts"><button class="btn" value="cancel" formnovalidate>Not now</button><button class="btn pri" value="save" id="uSave">Add to roster</button></div>
 </form></dialog>
+<dialog id="aDlg"><form method="dialog">
+  <h2 id="aTitle">Station</h2>
+  <p id="aNow" style="margin:0 0 10px"></p>
+  <div class="grid2"><label>Scanner<select id="aWho"></select></label><label>From<input type="time" id="aAt"></label></div>
+  <p class="note" style="margin:8px 0">They take the station from that time. Whoever is on it now comes off it then, and the scanner leaves any other station.</p>
+  <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:14px 0 4px">Today on this station</h3><ul id="aHist" style="margin:0;padding-left:18px"></ul>
+  <div class="acts"><button class="btn" id="aClear" style="margin-right:auto">Take everyone off</button><button class="btn" value="cancel">Close</button><button class="btn pri" id="aGo">Assign</button></div>
+</form></dialog>
 <dialog id="sfDlg" style="max-width:none;width:min(900px,96vw)"><form method="dialog" id="sfForm">
   <h2 id="sfTitle">First Report of Injury</h2>
   <p class="note" style="margin:0 0 10px">All accidents/injuries must be reported to Human Resources within 48 hours.</p>
@@ -696,7 +704,13 @@ let stnDoc={},prodDoc={},stnUnsub=null,prodUnsub=null,recalcT=null;
 const OFFS=['Absent','No Call','Vacation','OFF'];
 const hm12=t=>t?fmtMin(toMin(t)):'';
 const firstName=k=>EMP[k]?EMP[k].name.split(' ')[0]:'?';
-function stnText(a){if(!a)return '';if(a.tr)return 'training with '+firstName(a.tr);let t=[];if(a.fr)t.push('from '+hm12(a.fr));if(a.st2)t.push('→ '+a.st2+(a.at?' at '+hm12(a.at):''));return t.join(' ')}
+// live station segments (floor map): a.seg = [[station, "HH:MM" from, "HH:MM" to or "" while on it]]; older entries use st/fr/st2/at
+const segOf=a=>!a?[]:Array.isArray(a.seg)&&a.seg.length?a.seg.map(x=>x.slice()):a.st?(a.st2&&a.at?[[String(a.st),a.fr||'',a.at],[String(a.st2),a.at,'']]:[[String(a.st),a.fr||'',a.at||'']]):[];
+const effF=(k,f)=>f||((EMP[k]||{}).shift=='2nd'?'14:30':'06:00');// no start time = from the start of their shift
+const curSt=a=>{const g=segOf(a),o=g.filter(x=>!x[2]).pop();return o?o[0]:''};
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+function stnText(a){if(!a)return '';if(a.tr)return 'training with '+firstName(a.tr);
+  if(Array.isArray(a.seg)&&a.seg.length)return a.seg.map(([st,f,t])=>st+(f?' '+hm12(f):'')+(t?'–'+hm12(t):'')).join(' → ');let t=[];if(a.fr)t.push('from '+hm12(a.fr));if(a.st2)t.push('→ '+a.st2+(a.at?' at '+hm12(a.at):''));return t.join(' ')}
 const renderDaily=()=>{
   const date=$('#dDate').value,q=$('#dQ').value.trim().toLowerCase();
   const r=dayDoc.r||{},sr=stnDoc.r||{},pr=prodDoc.r||{};
@@ -718,7 +732,7 @@ const renderDaily=()=>{
     <td><select class="st" title="${esc(stampTip(v))}"${dis}><option value="">—</option>${STAT.map(s=>`<option${v.s==s?' selected':''}>${s}</option>`).join('')}</select></td>
     <td><input type="checkbox" class="ex"${v.x?' checked':''}${dis} style="width:20px;height:20px;min-height:auto"></td>
     <td><input type="text" class="nt" value="${esc(v.n||'')}"${dis}></td>
-    <td><div class="stc"><input class="stn" value="${esc(a.st||'')}" inputmode="numeric" aria-label="Station for ${esc(e.name)}"${off||a.tr||!canWrite?' disabled':''}><button type="button" class="sx" title="Late start, station move or trainee"${dis}>⋯</button><em title="${esc(stampTip(a))}">${esc(stnText(a))}</em></div></td>
+    <td><div class="stc"><input class="stn" value="${esc(a.seg?curSt(a):(a.st||''))}" inputmode="numeric" aria-label="Station for ${esc(e.name)}"${off||a.tr||!canWrite?' disabled':''}><button type="button" class="sx" title="Late start, station move or trainee"${dis}>⋯</button><em title="${esc(stampTip(a))}">${esc(stnText(a))}</em></div></td>
     <td class="n">${b?'<b>'+fmt(b)+'</b>':''}</td><td class="n">${p&&p.m?(b/(p.m/60)).toFixed(1):''}</td></tr>`}).join('')||'<tr><td colspan="8" class="dim">No one matches.</td></tr>';
 };
 const saveRow=async tr=>{const k=tr.dataset.k,date=$('#dDate').value;const s=tr.querySelector('.st').value,x=tr.querySelector('.ex').checked,n=tr.querySelector('.nt').value.trim();
@@ -726,10 +740,10 @@ const saveRow=async tr=>{const k=tr.dataset.k,date=$('#dDate').value;const s=tr.
 async function setStn(date,k,val){const ref=db.doc('stn/'+date);const body={date,r:{[k]:val}};
   try{await ref.update(body)}catch(e){if(e&&e.code=='invalid_argument'){const sn=await ref.get();if(sn.exists)throw e;await ref.set({date,r:val?{[k]:val}:{}})}else throw e}
   queueRecalc(date)}
-const cleanStn=o=>{const v={};for(const f of ['st','fr','st2','at','tr'])if(o[f])v[f]=String(o[f]).trim();return Object.keys(v).length?v:null};
+const cleanStn=o=>{const v={};for(const f of ['st','fr','st2','at','tr'])if(o[f])v[f]=String(o[f]).trim();if(Array.isArray(o.seg)&&o.seg.length)v.seg=o.seg;return Object.keys(v).length?v:null};
 $('#dRows').addEventListener('change',async e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const k=tr.dataset.k;
-  if(e.target.classList.contains('stn')){const val=e.target.value.trim().replace(/\D/g,'');e.target.value=val;const cur=(stnDoc.r||{})[k]||{};
-    try{await setStn($('#dDate').value,k,cleanStn({...cur,st:val}));show(val?EMP[k].name+' on station '+val:'Cleared station for '+EMP[k].name,true)}catch(err){show('Could not save: '+err.message)}return}
+  if(e.target.classList.contains('stn')){const val=e.target.value.trim().replace(/\D/g,'');e.target.value=val;const {seg,...cur}=(stnDoc.r||{})[k]||{};
+    try{await setStn($('#dDate').value,k,cleanStn(seg?{st:val}:{...cur,st:val}));show(val?EMP[k].name+' on station '+val:'Cleared station for '+EMP[k].name,true)}catch(err){show('Could not save: '+err.message)}return}
   saveRow(tr)});
 let stnK=null;
 $('#dRows').addEventListener('click',e=>{const b=e.target.closest('button.sx');if(!b)return;stnK=b.closest('tr').dataset.k;const a=(stnDoc.r||{})[stnK]||{};
@@ -745,7 +759,7 @@ $('#tCopy').onclick=async()=>{const date=$('#dDate').value;const from=addDays(da
   try{const docs=(await db.collection('stn').where('date','>=',from).where('date','<',date).get()).docs.map(d=>d.data()).filter(d=>Object.keys(d.r||{}).length).sort((a,b)=>a.date<b.date?-1:1);
     const last=docs.pop();if(!last)return show('No earlier station board to copy from.');
     const cur=stnDoc.r||{},r=dayDoc.r||{},add={};
-    for(const e of active()){const a=last.r[e.k];if(!a||!a.st||cur[e.k]||OFFS.includes((r[e.k]||{}).s))continue;if(SHIFT&&e.shift!=SHIFT)continue;add[e.k]={st:a.st}}
+    for(const e of active()){const a0=last.r[e.k],a=a0&&{st:curSt(a0)||(segOf(a0).pop()||[])[0]};if(!a||!a.st||cur[e.k]||OFFS.includes((r[e.k]||{}).s))continue;if(SHIFT&&e.shift!=SHIFT)continue;add[e.k]={st:a.st}}
     if(!Object.keys(add).length)return show('Nothing to copy: everyone already has a station or is off.',true);
     const ref=db.doc('stn/'+date);const sn=await ref.get();sn.exists?await ref.update({date,r:add}):await ref.set({date,r:add});
     queueRecalc(date);show(`Copied ${Object.keys(add).length} stations from ${fmtD(last.date)}. Fix anyone who moved.`,true)}catch(e){show('Could not copy: '+e.message)}};
@@ -1099,7 +1113,10 @@ let FLR=null,fEditL=null,fSel=null,fTrc=null,fStn=null,fUn=[];
 const fLayout=()=>(fEditL||(FLR&&FLR.s)||FLR_DEFAULT);
 function renderFloor(){if(!$('#fMap'))return;const L=fLayout(),edit=!!fEditL,sh=$('#fShift').value,q=$('#fQ').value.trim().toLowerCase();
   const by={};((fTrc&&fTrc.rows)||[]).forEach(r=>{if(sh&&(sh=='2nd'?r[2]<870:r[2]>=870))return;const st=String(r[1]).replace(/\D/g,'');const o=by[st]||(by[st]={n:0,f:0,pg:0,p:{}});o.n++;o.f+=r[4]?1:0;o.pg+=r[3]||0;o.p[r[0]]=(o.p[r[0]]||0)+1});
-  const who={};Object.entries((fStn&&fStn.r)||{}).forEach(([k,v])=>{for(const st of [v.st,v.st2].filter(Boolean)){const e=EMP[k];if(!e||(sh&&e.shift&&e.shift!=sh))continue;(who[String(st)]=who[String(st)]||[]).push(e.name)}});
+  // on the map: who is on each station now (today) or who worked it (other days)
+  const isToday=($('#fDay').value||today)==today,nm=nowHM(),who={};
+  Object.entries((fStn&&fStn.r)||{}).forEach(([k,v])=>{const e=EMP[k];if(!e||(sh&&e.shift&&e.shift!=sh))return;
+    for(const [st,f,t] of segOf(v)){if(isToday&&(effF(k,f)>nm||(t&&t<=nm)))continue;const w=who[st]||(who[st]=[]);if(!w.includes(e.name))w.push(e.name)}});
   const taken=new Set(L.map(([,r,c])=>r+'|'+c));let h='';
   if(edit)for(let r=2;r<=19;r++)for(let c=1;c<=18;c++)if(!taken.has(r+'|'+c)&&!taken.has((r-1)+'|'+c))h+=`<div class="fc" data-r="${r}" data-c="${c}" style="grid-row:${r-1};grid-column:${c}" title="Move here"></div>`;
   for(const [st,r,c] of L){const o=by[st]||{n:0,f:0,pg:0,p:{}},w=who[st]||[],pj=Object.entries(o.p).sort((a,b)=>b[1]-a[1])[0];
@@ -1122,7 +1139,34 @@ $('#fDel').onclick=()=>{if(!fSel)return;fEditL=fEditL.filter(x=>x[0]!=fSel);fSel
 $('#fMap').addEventListener('click',e=>{const t=e.target.closest('.fs'),c=e.target.closest('.fc');
   if(fEditL){if(t){fSel=fSel==+t.dataset.st?null:+t.dataset.st;renderFloor()}else if(c&&fSel){const r=+c.dataset.r,cc=+c.dataset.c;
     if(fEditL.some(([s2,r2,c2])=>s2!=fSel&&c2==cc&&Math.abs(r2-r)<2))return show('Not enough room there.');fEditL=fEditL.map(x=>x[0]==fSel?[x[0],r,cc]:x);renderFloor()}return}
-  if(t){const st=t.dataset.st,ts=t.getAttribute('title');show(ts,true)}});
+  if(t)aOpen(t.dataset.st)});
+// ---------- live station assignment from the floor map
+let aSt=null;
+function aOpen(st){aSt=String(st);const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},nm=nowHM();
+  const hist=[];Object.entries(r).forEach(([k,v])=>segOf(v).forEach(([s2,f,t])=>{if(s2==aSt)hist.push({k,f,t})}));hist.sort((a,b)=>(a.f||'').localeCompare(b.f||''));
+  hist.sort((a,b)=>effF(a.k,a.f).localeCompare(effF(b.k,b.f)));const on=hist.filter(h=>!h.t&&(effF(h.k,h.f)<=nm||d!=today)).pop();
+  $('#aTitle').textContent='Station '+aSt;$('#aNow').innerHTML=on?`On it now: <b>${esc((EMP[on.k]||{}).name||on.k)}</b>${' since '+esc(hm12(effF(on.k,on.f)))}`:'Nobody on it right now.';
+  $('#aHist').innerHTML=hist.length?hist.map(h=>`<li>${esc((EMP[h.k]||{}).name||h.k)} · ${esc(hm12(effF(h.k,h.f)))} – ${h.t?esc(hm12(h.t)):'now'}</li>`).join(''):'<li class="dim">No one assigned today.</li>';
+  const off=new Set(Object.entries((dayDocFor(d)||{}).r||{}).filter(([,v])=>OFFS.includes(v.s)).map(([k])=>k));
+  $('#aWho').innerHTML='<option value="">Pick a scanner…</option>'+active().filter(e=>!off.has(e.k)).map(e=>{const c=curSt(r[e.k]);return `<option value="${esc(e.k)}">${esc(e.name)} · ${esc(e.shift||'')}${c?' · on '+esc(c):''}</option>`}).join('');
+  $('#aAt').value=d==today?nm:'';$('#aClear').disabled=!on||!canWrite;$('#aGo').disabled=!canWrite;$('#aDlg').showModal()}
+const dayDocFor=d=>d==($('#dDate')&&$('#dDate').value)?dayDoc:null;
+async function aAssign(k,st,at){const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},ch={};
+  // someone put on ahead of their shift (2nd shift lined up at 1 PM) takes over at their shift start, not now
+  if(k&&!segOf(r[k]).length){const s0=effF(k,'');if(at<s0)at=s0}
+  // whoever is on the station now comes off it at that time
+  for(const [k2,v] of Object.entries(r)){if(k2==k)continue;const g=segOf(v);let hit=false;for(const x of g)if(x[0]==st&&!x[2]&&(!x[1]||x[1]<=at)){x[2]=at;hit=true}if(hit)ch[k2]=g}
+  if(k){const g=segOf(r[k]);const o=g.filter(x=>!x[2]).pop();
+    if(o&&o[0]==st)return Object.keys(ch).length?aSave(d,ch):show((EMP[k]||{}).name+' is already on '+st,true);
+    for(const x of g)if(!x[2]&&(!x[1]||x[1]<=at))x[2]=at;
+    // first station of the day at the start of their shift: no start time needed
+    const late=toMin(at)>toMin(effF(k,''))+30;// put on within 30 min of their shift start: counts from the start
+    g.push([st,g.length||late?at:'','']);ch[k]=g}
+  await aSave(d,ch)}
+async function aSave(d,ch){for(const [k,g] of Object.entries(ch)){const clean=g.filter(x=>!(x[1]&&x[2]&&x[1]>=x[2]));await setStn(d,k,clean.length?{seg:clean}:null)}}
+$('#aGo').onclick=async ev=>{ev.preventDefault();const k=$('#aWho').value,at=$('#aAt').value||nowHM();if(!k)return show('Pick who is on station '+aSt+'.');
+  try{await aAssign(k,aSt,at);$('#aDlg').close();show(EMP[k].name+' on station '+aSt+' from '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
+$('#aClear').onclick=async ev=>{ev.preventDefault();const at=$('#aAt').value||nowHM();try{await aAssign(null,aSt,at);$('#aDlg').close();show('Station '+aSt+' cleared at '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
   if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}

@@ -121,6 +121,8 @@ header .upd b{color:var(--ink)}
 .t.H{border-top-color:var(--h)}
 .t .h{display:flex;align-items:baseline;gap:1vmin}
 .t .st{font-size:var(--fs,4.6vmin);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.t .h{display:flex;align-items:baseline;gap:.6vmin;min-width:0}.t .st.nm{font-size:calc(var(--fs,4.6vmin)*.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.t .sn{font-size:calc(var(--fs,4.6vmin)*.38);color:var(--mut);font-weight:700;flex:none;margin-left:auto}
+.r .st .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t .pj{font-size:1.5vmin;font-weight:800;color:var(--mut);letter-spacing:.08em}
 .t .n{display:grid;grid-template-columns:1fr 1.25fr .9fr;gap:.6vmin;align-items:end}.t .n>div{overflow:hidden}.t .n .hr b{font-size:calc(var(--fn,4.2vmin)*.8)}
 .t .n b{display:block;font-size:var(--fn,4.2vmin);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}
@@ -250,7 +252,18 @@ scatter(new Date().getHours()+1);
 const CHEER=['s_hula','s_sweater','s_laptop','s_pencil','s_meditate','s_pour','s_arms','s_stretch','s_legs','s_knees','s_lie','s_arch','s_head','s_foot','s_sad','p_sit','p_laptop'];
 const pal=st=>CHEER[(+st||0)%CHEER.length];
 const msg=t=>{const m=$('#msg');m.hidden=!t;m.textContent=t||''};
-function sub(){unsub&&unsub();TRC=null;unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));render()}
+// names on the tiles: who is on each station (live assignments from the app's floor map / station board)
+let EMPS={},STNR={},unsub2=null;const SHOW_NAMES=true;
+const pad2=n=>String(n).padStart(2,'0');
+const segOf=a=>!a?[]:Array.isArray(a.seg)&&a.seg.length?a.seg:a.st?(a.st2&&a.at?[[String(a.st),a.fr||'',a.at],[String(a.st2),a.at,'']]:[[String(a.st),a.fr||'',a.at||'']]):[];
+const shortName=n=>{const p=String(n||'').trim().split(/\s+/);return p.length>1?p[0]+' '+p[p.length-1][0]+'.':p[0]||''};
+function whoOn(st){if(!SHOW_NAMES)return '';const live=day==ymd(new Date()),d=new Date(),nm=pad2(d.getHours())+':'+pad2(d.getMinutes());let best=null;
+  for(const [k,v] of Object.entries(STNR))for(const [s2,f,t] of segOf(v)){if(String(s2)!=String(st))continue;
+    const ef=f||((EMPS[k]||{}).shift=='2nd'?'14:30':'06:00');if(live&&(ef>nm||(t&&t<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
+  return best&&EMPS[best.k]?shortName(EMPS[best.k].name):''}
+function sub(){unsub&&unsub();unsub2&&unsub2();TRC=null;STNR={};unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));
+  if(SHOW_NAMES)unsub2=db.doc('stn/'+day).onSnapshot(s=>{STNR=(s.exists&&s.data().r)||{};render()},()=>{});render()}
+if(SHOW_NAMES)db.collection('emp').onSnapshot(s=>{EMPS={};s.docs.forEach(d=>EMPS[d.id]=d.data());render()},()=>{});
 sub();
 let lastHr=Math.floor((new Date().getHours()*60+new Date().getMinutes()-30)/60);setInterval(()=>{const d=U.get('date')||ymd(new Date());const hr=Math.floor((new Date().getHours()*60+new Date().getMinutes()-HOFF)/60);if(hr!==lastHr&&typeof scatter=='function'){lastHr=hr;scatter(hr+1)}if(d!==day){day=d;sub()}else render()},60000);
 addEventListener('resize',()=>render());
@@ -305,10 +318,10 @@ function render(){
   else if(CFG.view=='hour'){const mx=Math.max(1,...list.map(o=>o.h));
     const f=fit(list.length+secs.length*1.2,M,7);const hgt=f.h;const top=[...list].sort((a,b)=>b.h-a.h)[0];
     M.innerHTML=`<div class="secs" style="--fr:${Math.round(Math.max(14,Math.min(hgt*.46,60)))}px;--stw:${Math.round(Math.max(50,Math.min(hgt*.95,120)))}px;--bkr:${Math.round(Math.max(18,Math.min(hgt*.6,64)))}px;--shh:${Math.round(Math.max(18,Math.min(hgt*.38,44)))}px">${secs.map(x=>{x.items.sort((a,b)=>b.h-a.h||+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
-      return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="rank" style="--cols:${f.c};--rows:${r}">${x.items.map((o,i)=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${esc(o.st)}<small>${PN[o.p].toUpperCase()}</small></span><span>${!o.h?fig('p_tired'):o===top?fig('p_thumbs','hop'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}</span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC · ':''}${fmt(o.n)} today</em></span></div>`).join('')}</div></section>`}).join('')}</div>`}
+      return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="rank" style="--cols:${f.c};--rows:${r}">${x.items.map((o,i)=>`<div class="r ${o.p}${o.h?'':' zero'}"><span class="st">${whoOn(o.st)?`<span class="nm">${esc(whoOn(o.st))}</span><small>#${esc(o.st)}</small>`:esc(o.st)}<small>${PN[o.p].toUpperCase()}</small></span><span>${!o.h?fig('p_tired'):o===top?fig('p_thumbs','hop'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}</span><span class="bw"><i style="width:${Math.round(o.h/mx*100)}%"></i></span><span class="v"><b>${fmt(o.h)}</b><em class="${o.fh?'bad':''}">${o.fh?o.fh+' QC · ':''}${fmt(o.n)} today</em></span></div>`).join('')}</div></section>`}).join('')}</div>`}
   else{const f=fitSecs(secs.map(x=>x.items.length),M,1.55,.6);const s=f.s;const top=[...list].sort((a,b)=>b.h-a.h)[0];
     M.innerHTML=`<div class="secs" style="--fs:${Math.round(Math.max(16,Math.min(s*.3,90)))}px;--fn:${Math.round(Math.max(14,Math.min(s*.27,(f.w||9e9)*.13,80)))}px;--bk:${Math.round(Math.max(22,Math.min(s*.36,120)))}px;--lb:${Math.round(Math.max(8,Math.min(s*.1,(f.w||9e9)*.055,20)))}px;--shh:${Math.round(Math.max(18,s*.22))}px">${secs.map(x=>{x.items.sort((a,b)=>+a.st-+b.st);const r=Math.ceil(x.items.length/f.c);
-      return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="tiles" style="--cols:${f.c};--rows:${r}">${x.items.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('p_tired'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}<div class="h"><span class="st">${esc(o.st)}</span></div>
+      return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="tiles" style="--cols:${f.c};--rows:${r}">${x.items.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('p_tired'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}<div class="h">${whoOn(o.st)?`<span class="st nm">${esc(whoOn(o.st))}</span><span class="sn">#${esc(o.st)}</span>`:`<span class="st">${esc(o.st)}</span>`}</div>
       <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmtK(o.pg)}</b><span>Pages</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC</span></div></div></div>`).join('')}</div></section>`}).join('')}</div>`}
   const f1=CFG.shift=='1st',cO=f1?0:HOFF,cEnd=Math.floor((endMin-cO)/60),clab=h=>{h=((h%24)+24)%24;return (h%12||12)+(cO?':'+String(cO).padStart(2,'0'):'')+(h<12?'a':'p')};
   const hb={};for(const r of rows){let h=Math.floor((r[2]-cO)/60);if(f1)h=Math.max(h,FIRST_START);if(h<cEnd)hb[h]=(hb[h]||0)+1}
