@@ -397,11 +397,11 @@ tr.off td{opacity:.6}
       <label>Day<input type="date" id="qDay"></label>
       <label>Shift<select id="qShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
       <label>Project<select id="qProj"><option value="">All</option><option value="H">Hubble</option><option value="P">Press</option><option value="E">Egret</option></select></label>
-      <label>Search<input id="qQ" placeholder="Barcode, pallet, station, error"></label>
+      <label>Search<input id="qQ" placeholder="Barcode, pallet, station, name, error"></label>
       <button class="btn dl" id="qXls">Export to Excel</button>
     </div>
     <div class="stats" id="qStats"></div>
-    <div class="scroll"><table class="qct"><thead><tr><th title="Rescanned and back in the same box">Rescanned</th><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
+    <div class="scroll"><table class="qct"><thead><tr><th title="Rescanned and back in the same box">Rescanned</th><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanner</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
   </section>
 
   <section id="v-floor" class="panel hidden">
@@ -1118,23 +1118,24 @@ function renderSafety(){if(!$('#sfRows'))return;$('#sfNew').disabled=!canWrite;c
 $('#sfRows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const r=SAF[tr.dataset.k],a=e.target.closest('[data-a]');if(a){a.dataset.a=='print'?sfPrint(r):sfPDF(r)}else sfOpen(r)});
 
 // ---------- QUALITY (QC errors by pallet, from the hourly floor pull)
-let QTRC=null,qUnsub=null,RSC={};const QPN={H:'Hubble',P:'Press',E:'Egret'};
+let QTRC=null,qUnsub=null,qUnsub2=null,QSTN={},RSC={};
+// who was on the station when the book was scanned (from the floor map's live assignments)
+const qWho=(st,m)=>{let best=null;for(const [k,v] of Object.entries(QSTN))for(const [s2,f,t] of segOf(v)){if(String(s2)!=String(st))continue;const a=toMin(effF(k,f)),b0=effT(k,f,t),b=b0?toMin(b0):1440+240;if(m>=a&&m<b&&(!best||a>best.a))best={k,a}}return best&&EMP[best.k]?EMP[best.k].name:''};const QPN={H:'Hubble',P:'Press',E:'Egret'};
 const qMin=m=>{m=((m%1440)+1440)%1440;const h=Math.floor(m/60);return (h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')};
 const qList=()=>{const sh=$('#qShift').value,pj=$('#qProj').value,q=$('#qQ').value.trim().toLowerCase();
-  return ((QTRC&&QTRC.qc)||[]).filter(r=>(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870))&&(!q||r.join(' ').toLowerCase().includes(q)))
+  return ((QTRC&&QTRC.qc)||[]).filter(r=>(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870))&&(!q||(r.join(' ')+' '+qWho(r[1],r[2])).toLowerCase().includes(q)))
    .sort((a,b)=>(a[4]||'~').localeCompare(b[4]||'~')||(a[5]||'').localeCompare(b[5]||'')||a[2]-b[2])};
 function renderQuality(){if(!$('#qRows'))return;const L=qList(),all=(QTRC&&QTRC.qc)||[];
   const pals={};L.forEach(r=>{(pals[r[4]||'']=pals[r[4]||'']||[]).push(r)});
-  const st={};L.forEach(r=>st[r[1]]=(st[r[1]]||0)+1);const top=Object.entries(st).sort((a,b)=>b[1]-a[1])[0];
-  $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<870).length],['2nd shift',L.filter(r=>r[2]>=870).length],['Rescanned',L.filter(r=>RSC[r[3]]).length+' of '+L.length],['Station with the most',top?'#'+top[0]+' · '+top[1]:'—']].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
-  $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="9">${esc(p||'No pallet')} · ${rs.length} error${rs.length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr${RSC[r[3]]?' class="done"':''}><td><input type="checkbox" class="rsc" data-bc="${esc(r[3])}"${RSC[r[3]]?' checked':''}${canWrite?'':' disabled'} title="${RSC[r[3]]?esc('Marked '+new Date(RSC[r[3]].at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'Mark as rescanned'}" aria-label="Rescanned ${esc(r[3])}"></td><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${QPN[r[0]]||esc(r[0])}</td><td>${esc(r[1])}</td><td>${qMin(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
-   ||`<tr><td colspan="9" class="dim">${!QTRC?'No scan numbers for this day.':!QTRC.qc?'QC error details are saved from Dec 9, 2026 on.':all.length?'No QC errors match.':'No scanner QC errors this day.'}</td></tr>`;
+    $('#qStats').innerHTML=[['QC errors',L.length],['Pallets',Object.keys(pals).length],['1st shift',L.filter(r=>r[2]<870).length],['2nd shift',L.filter(r=>r[2]>=870).length],['Rescanned',L.filter(r=>RSC[r[3]]).length+' of '+L.length]].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
+  $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="10">${esc(p||'No pallet')} · ${rs.length} error${rs.length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr${RSC[r[3]]?' class="done"':''}><td><input type="checkbox" class="rsc" data-bc="${esc(r[3])}"${RSC[r[3]]?' checked':''}${canWrite?'':' disabled'} title="${RSC[r[3]]?esc('Marked '+new Date(RSC[r[3]].at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'Mark as rescanned'}" aria-label="Rescanned ${esc(r[3])}"></td><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${QPN[r[0]]||esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(qWho(r[1],r[2]))||'<span class="dim">—</span>'}</td><td>${qMin(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
+   ||`<tr><td colspan="10" class="dim">${!QTRC?'No scan numbers for this day.':!QTRC.qc?'QC error details are saved from Dec 9, 2026 on.':all.length?'No QC errors match.':'No scanner QC errors this day.'}</td></tr>`;
 }
-const qLoad=()=>{const d=$('#qDay').value||today;qUnsub&&qUnsub();QTRC=null;renderQuality();qUnsub=db.doc('trc/'+d).onSnapshot(s=>{QTRC=s.exists?s.data():null;renderQuality()},e=>show('Could not load QC errors: '+e.message))};
+const qLoad=()=>{const d=$('#qDay').value||today;qUnsub&&qUnsub();qUnsub2&&qUnsub2();QTRC=null;QSTN={};renderQuality();qUnsub2=db.doc('stn/'+d).onSnapshot(s=>{QSTN=(s.exists&&s.data().r)||{};renderQuality()},()=>{});qUnsub=db.doc('trc/'+d).onSnapshot(s=>{QTRC=s.exists?s.data():null;renderQuality()},e=>show('Could not load QC errors: '+e.message))};
 $('#qRows').addEventListener('change',async e=>{const c=e.target.closest('input.rsc');if(!c)return;const bc=c.dataset.bc;
   try{if(c.checked){const d={k:bc,at:new Date().toISOString(),day:$('#qDay').value||today};RSC[bc]=d;renderQuality();await db.doc('rsc/'+bc).set(d)}else{delete RSC[bc];renderQuality();await db.doc('rsc/'+bc).delete()}}catch(er){show('Could not save: '+er.message)}});
 $('#qDay').value=today;$('#qDay').addEventListener('change',qLoad);['qShift','qProj','qQ'].forEach(i=>$('#'+i).addEventListener('input',renderQuality));
-$('#qXls').onclick=async()=>{await loadXLSX();const aoa=[['Pallet','Box','ARC barcode','Project','Station','Scanned','Error','Remark','QC by','Rescanned']].concat(qList().map(r=>[r[4],r[5],r[3],QPN[r[0]]||r[0],r[1],qMin(r[2]),r[6],r[7],r[8],RSC[r[3]]?'Yes':'']));
+$('#qXls').onclick=async()=>{await loadXLSX();const aoa=[['Pallet','Box','ARC barcode','Project','Station','Scanner','Scanned','Error','Remark','QC by','Rescanned']].concat(qList().map(r=>[r[4],r[5],r[3],QPN[r[0]]||r[0],r[1],qWho(r[1],r[2]),qMin(r[2]),r[6],r[7],r[8],RSC[r[3]]?'Yes':'']));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'QC errors');save('QC errors '+($('#qDay').value||today)+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 // ---------- FLOOR MAP (where every scanner sits; layout in data/floor.json, from Scan_Floor_Layout.xlsx)
 // layout: [station, row, column] on an 18-column grid (spreadsheet columns A-R); each scanner is 2 rows tall
