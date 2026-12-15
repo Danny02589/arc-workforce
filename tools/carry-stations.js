@@ -37,6 +37,7 @@ for (const [k, v] of Object.entries(pr)) {
   if (taken.has(st)) { skipped.push(e.name + ' (' + st + ' already taken)'); continue; }
   tr[k] = { seg: [[st, '', '']], cf: prev }; taken.add(st); done.push(e.name + ' → ' + st);
 }
+today.ac = { ...(today.ac || {}), [shift]: prev };   // the app's own carry-over skips this shift now
 fs.mkdirSync(path.join(repo, 'data/stn'), { recursive: true });
 fs.writeFileSync(path.join(repo, stnFile), JSON.stringify(cur));
 console.log(`${day} ${shift} shift: ${done.length} carried over from ${prev}` + (skipped.length ? `; skipped ${skipped.join(', ')}` : ''));

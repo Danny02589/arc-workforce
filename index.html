@@ -796,6 +796,25 @@ $('#tCopy').onclick=async()=>{const date=$('#dDate').value;const from=addDays(da
     const ref=db.doc('stn/'+date);const sn=await ref.get();sn.exists?await ref.update({date,r:add}):await ref.set({date,r:add});
     queueRecalc(date);show(`Copied ${Object.keys(add).length} stations from ${fmtD(last.date)}. Fix anyone who moved.`,true)}catch(e){show('Could not copy: '+e.message)}};
 function queueRecalc(date){clearTimeout(recalcT);recalcT=setTimeout(()=>recalc(date),3000)}
+// Default stations: when a shift starts, everyone on it gets the station they ended that shift on the previous work day.
+// Runs on any PC that has the app open (1st shift from 4:00 AM, 2nd from 2:00 PM), once per shift per day (marked in the day's "ac").
+// Anyone already placed, off today, or whose station is taken is left alone; removing someone afterwards sticks.
+async function autoCarry(){if(!canWrite||!Object.keys(EMP).length)return;const n=new Date(),m=n.getHours()*60+n.getMinutes();if(m<240)return;
+  const sh=m>=840?'2nd':'1st',day=ymd(n),ref=db.doc('stn/'+day);
+  try{let sn=await ref.get();const cur=sn.exists?sn.data():null;if(cur&&cur.ac&&cur.ac[sh])return;
+    const docs=(await db.collection('stn').where('date','>=',addDays(day,-45)).where('date','<',day).get()).docs.map(d=>d.data());
+    const onSh=k=>EMP[k]&&EMP[k].shift==sh,prev=docs.filter(d=>Object.keys(d.r||{}).some(onSh)).sort((a,b)=>a.date<b.date?-1:1).pop();
+    const as=await db.doc('att/'+day).get(),A=(as.exists&&as.data().r)||{};
+    sn=await ref.get();const tr=(sn.exists&&sn.data().r)||{};if(sn.exists&&(sn.data().ac||{})[sh])return;
+    const taken=new Set();for(const [k,v] of Object.entries(tr))if(onSh(k))for(const [st,,t] of segOf(v))if(!t)taken.add(String(st));
+    const add={},names=[];
+    if(prev)for(const [k,v] of Object.entries(prev.r||{})){const e=EMP[k];if(!onSh(k)||!e.active||segOf(tr[k]).length||OFFS.includes((A[k]||{}).s))continue;
+      const g=segOf(v).filter(([,f])=>sh=='2nd'||(f||'06:00')<'14:30'),last=g[g.length-1];if(!last)continue;const st=String(last[0]);
+      if(taken.has(st))continue;taken.add(st);add[k]={seg:[[st,'','']],cf:prev.date};names.push(e.name)}
+    const body={date:day,r:add,ac:{[sh]:prev?prev.date:'-'}};sn.exists?await ref.update(body):await ref.set(body);
+    if(names.length){queueRecalc(day);show(`${sh} shift: ${names.length} people put on the stations they had ${fmtD(prev.date)}. Change anyone who moved on the Floor map.`,true)}}
+  catch(e){console.warn('Default stations:',e)}}
+setInterval(autoCarry,5*60*1000);
 async function recalc(date,quiet){try{const t=await db.doc('trc/'+date).get();if(!t.exists||!(t.data().rows||[]).length)return false;
     const sn=await db.doc('stn/'+date).get();const res=ARCPROD.attribute(t.data().rows,sn.exists?sn.data().r||{}:{},EMP);
     await db.doc('prod/'+date).set({date,src:'trace',r:res.r,u:res.u});if(!quiet)show('Production numbers updated for '+fmtD(date),true);return res}
@@ -1409,7 +1428,7 @@ window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
   if(col=='att'||col=='stn'){const B=(b&&b.r)||{},A=(a&&a.r)||{},ch=[];
     for(const k of new Set([...Object.keys(B),...Object.keys(A)])){const x=strip(B[k]),y=strip(A[k]);if(JSON.stringify(x)===JSON.stringify(y))continue;
       if(col=='att')ch.push(nm(k)+': '+(x&&x.s||'—')+' → '+(y?(y.s||'—')+(y.x&&!(x&&x.x)?' (excused)':'')+(!y.x&&x&&x.x?' (not excused)':'')+(y.n&&(!x||x.n!==y.n)?' · note "'+y.n.slice(0,60)+'"':''):'cleared'));
-      else ch.push(nm(k)+': station '+(x&&(x.st||x.tr&&'trainee')||'—')+' → '+(y?(y.tr?'training with '+nm(y.tr):(y.st||'—')+(y.fr?' from '+y.fr:'')+(y.st2?', moved to '+y.st2+' at '+y.at:'')):'cleared'))}
+      else{const sl=v=>v&&Array.isArray(v.seg)&&v.seg.length?v.seg.map(([st,f,t])=>st+(f?' from '+f:'')+(t?' to '+t:'')).join(', '):null;ch.push(nm(k)+': station '+(x&&(sl(x)||x.st||x.tr&&'trainee')||'—')+' → '+(y?(y.tr?'training with '+nm(y.tr):sl(y)||(y.st||'—')+(y.fr?' from '+y.fr:'')+(y.st2?', moved to '+y.st2+' at '+y.at:'')):'cleared')+(y&&y.cf&&!(x&&x.cf)?' (same as '+fmtD(y.cf)+')':''))}}
     if(!ch.length)return null;return (col=='att'?'Attendance ':'Stations ')+fmtD(id)+': '+ch.slice(0,8).join('; ')+(ch.length>8?' … +'+(ch.length-8)+' more':'')}
   if(col=='emp'){if(!b)return 'Roster: added '+(a&&a.name);if(!a)return 'Roster: removed '+b.name;
     const f=Object.keys({...b,...a}).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>k+' '+(b[k]??'—')+' → '+(a[k]??'—'));return 'Roster: '+a.name+(f.length?' · '+f.join(', '):'')}
@@ -1449,7 +1468,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   isOwner=true;canWrite=false;await startAccounts();
   db.collection('emp').onSnapshot(s=>{clearTimeout(t);EMP={};s.docs.forEach(d=>EMP[d.id]=d.data());
     if(!s.docs.length&&!s.metadata.fromCache&&isOwner)$('#seedBox').classList.remove('hidden');
-    renderRoster();renderDaily();renderGrid();renderTrain();$('#sfEmpList').innerHTML=Object.values(EMP).filter(e=>e.active).map(e=>`<option value="${esc(e.name)}">`).join('')},e=>show('Roster unavailable: '+e.message));
+    renderRoster();renderDaily();renderGrid();renderTrain();setTimeout(autoCarry,1500);$('#sfEmpList').innerHTML=Object.values(EMP).filter(e=>e.active).map(e=>`<option value="${esc(e.name)}">`).join('')},e=>show('Roster unavailable: '+e.message));
   db.collection('nqc').onSnapshot(s=>{NQC={};s.docs.forEach(d=>NQC[d.id]=d.data());renderQuality()},()=>{});
   db.collection('rsc').onSnapshot(s=>{RSC={};s.docs.forEach(d=>RSC[d.id]=d.data());renderQuality()},()=>{});
   db.collection('swk').onSnapshot(s=>{WALK={};s.docs.forEach(d=>WALK[d.id]=d.data());renderWalk()},()=>{});
