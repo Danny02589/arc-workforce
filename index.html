@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='swk'?'data/walk.json':col=='trc'?'data/trc/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -82,7 +82,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr'||col=='swk')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -178,6 +178,10 @@ textarea{min-height:90px;width:100%}
 .fsh{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:18px;align-self:center}.fsh button{font:inherit;font-weight:700;font-size:15px;padding:8px 18px;border:0;background:var(--card);color:var(--mut);cursor:pointer;min-height:40px}.fsh button+button{border-left:1px solid var(--line)}.fsh button.on{background:var(--g);color:#fff}
 .ahist{width:100%;border-collapse:collapse;font-size:13px}.ahist th{text-align:left;font-size:11px;color:var(--mut);padding:4px}.ahist td{padding:3px 4px}.ahist input{min-height:32px;padding:4px 6px}
 .fk.asg{background:#2e9d55}.fk.open{background:transparent;border:2px dashed #b0bac8;width:9px;height:9px}.fk.warn{background:#e0a100}
+.wkq{display:flex;flex-direction:column}.wkr{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:6px 4px;border-bottom:1px solid var(--line)}.wkr span:first-child{flex:1;font-size:13.5px}
+.wkr.bad{background:light-dark(#fdecea,#3a1d1d)}.wkb{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}.wkb label{display:flex;align-items:center;gap:4px;padding:6px 10px;font-size:13px;cursor:pointer;border-left:1px solid var(--line)}.wkb label:first-child{border-left:0}
+.wkb input{margin:0}.wkb label:has(input:checked){background:var(--g);color:#fff}.wkr.bad .wkb label:has(input:checked){background:#c0392b}
+.wkca{width:100%}.wkca td{padding:3px}.wkca input,.wkca select{width:100%}#wkDue .ok{color:#2e9d55;font-weight:700}#wkDue .due{color:#c98a00;font-weight:700}b.bad{color:#c0392b}
 .fk{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--fp,#9aa7b6);margin:0 4px 0 10px;vertical-align:-1px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 .stats div{padding:10px 14px;border:1px solid var(--line);border-radius:10px;border-left:4px solid var(--g);background:var(--card)}
@@ -382,6 +386,9 @@ tr.off td{opacity:.6}
     <div class="bar"><label>Search<input id="sfQ" placeholder="Name or what happened"></label></div>
     <div class="scroll"><table><thead><tr><th>Date</th><th>Employee</th><th>What happened</th><th>Injury</th><th>Treated</th><th>Lost time</th><th></th></tr></thead><tbody id="sfRows"></tbody></table></div>
     <p class="note">Reports must go to Human Resources within 48 hours. The employee must complete the post-accident drug screening within 48 hours.</p>
+    <div class="hd" style="margin-top:26px"><h1 style="font-size:22px">Monthly safety walk-through<small id="wkDue"></small></h1><button class="btn pri" id="wkNew">New walk-through</button></div>
+    <div class="scroll"><table><thead><tr><th>Month</th><th>Date</th><th>Completed by</th><th>Items to fix</th><th>Corrective actions</th><th></th></tr></thead><tbody id="wkRows"></tbody></table></div>
+    <p class="note">Due by the last day of each month. Send the completed form to ARC.Safety@e-arc.com.</p>
   </section>
 
   <section id="v-quality" class="panel hidden">
@@ -588,6 +595,22 @@ tr.off td{opacity:.6}
   <table class="ahist"><thead><tr><th>Scanner</th><th>Started</th><th>Left</th></tr></thead><tbody id="aHist"></tbody></table>
   <p class="note" style="margin:6px 0 0">Wrong time? Change it in the list and click Save times.</p>
   <div class="acts"><button class="btn" id="aClear" style="margin-right:auto">Take everyone off</button><button class="btn" id="aFix">Save times</button><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn pri" id="aGo">Assign</button></div>
+</form></dialog>
+<dialog id="wkDlg" style="max-width:none;width:min(940px,96vw)"><form method="dialog" id="wkForm">
+  <h2 id="wkTitle">Monthly Safety Walk Through</h2>
+  <p class="note" style="margin:0 0 10px">Workplace inspections are required as part of ARC’s Injury and Illness Prevention program. Complete by the last day of the month and send to ARC.Safety@e-arc.com.</p>
+  <div class="sfg"><label>Completed by*<input name="by" list="sfEmpList" required></label><label>Date*<input type="date" name="date" required></label><label>ARC location<input name="loc"></label></div>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="note" id="wkCount" style="margin:0"></span><span style="flex:1"></span><button type="button" class="btn sm" id="wkAllYes" title="Fills only the questions you haven't answered">Mark the rest OK</button></div>
+  <div id="wkQs"></div>
+  <h3 class="sfh">Site-specific information / comments</h3>
+  <div class="full"><textarea name="notes" rows="3" style="width:100%"></textarea></div>
+  <h3 class="sfh">Corrective Action Checklist</h3>
+  <p class="note" style="margin:0 0 6px">List inspection items that need correction, what was done, and when.</p>
+  <div class="scroll"><table class="wkca"><thead><tr><th>Category</th><th>Item #</th><th>Corrective action taken</th><th>Date</th><th></th></tr></thead><tbody id="wkCa"></tbody></table></div>
+  <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn sm" id="wkCaAdd">Add row</button><button type="button" class="btn sm" id="wkCaFill">Add every item marked as a problem</button></div>
+  <div class="sfg" style="margin-top:14px"><label>Completed by (signature line)<input name="sig" list="sfEmpList"></label><label>Date<input type="date" name="sigDate"></label><span></span></div>
+  <p class="note">Signatures are signed on the printed copy.</p>
+  <div class="acts"><button class="btn" id="wkDel" style="margin-right:auto">Delete</button><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn" id="wkPrint">Print</button><button class="btn" id="wkPdf">Download PDF</button><button class="btn pri" id="wkSave">Save</button></div>
 </form></dialog>
 <dialog id="sfDlg" style="max-width:none;width:min(900px,96vw)"><form method="dialog" id="sfForm">
   <h2 id="sfTitle">First Report of Injury</h2>
@@ -1058,17 +1081,18 @@ ${[1,2,3].map(i=>`<tr>${c('Name:',r['w'+i+'n'])}${c('Phone:',r['w'+i+'p'])}</tr>
 <div class="sig">${['Employee','Supervisor','Human Resources'].map(w=>`<b>${w} Signature:</b><span></span><i>Date:</i><span></span>`).join('')}</div>
 <div class="rev">Revised 3.2.20</div></div></div>`}
 const sfFile=r=>'First Report of Injury - '+(r.name||'employee')+' - '+(r.date||today);
-function sfPrint(r){const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
- f.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(sfFile(r))}</title><style>@page{size:letter;margin:.5in}body{margin:0}</style></head><body>${sfDoc(r)}</body></html>`;
+// print or download any form: built in its own hidden page so the app's styles don't change it
+function docPrint(html,title){const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+ f.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:letter;margin:.5in}body{margin:0}</style></head><body>${html}</body></html>`;
  f.onload=()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),60000)};document.body.appendChild(f)}
-// The PDF is made inside its own hidden page so the app's styles can't change how the form looks.
 const SF_PDFLIB='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-function sfPDF(r){show('Making the PDF…',true);const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;top:0;width:8.5in;height:11in;border:0';
- f.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}</style></head><body>${sfDoc(r)}<script src="${SF_PDFLIB}"><\/script></body></html>`;
+function docPDF(html,file,sel){show('Making the PDF…',true);const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-10000px;top:0;width:8.5in;height:11in;border:0';
+ f.srcdoc=`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff}</style></head><body>${html}<script src="${SF_PDFLIB}"><\/script></body></html>`;
  f.onload=async()=>{try{const w=f.contentWindow;if(!w.html2pdf)throw new Error('Could not load the PDF maker');
-   const buf=await w.html2pdf().set(w.JSON.parse(JSON.stringify({margin:[.5,.5,.5,.5],image:{type:'jpeg',quality:.96},html2canvas:{scale:2,backgroundColor:'#fff'},jsPDF:{unit:'in',format:'letter',orientation:'portrait'},pagebreak:{mode:['css']}}))).from(w.document.querySelector('.sfdoc')).outputPdf('arraybuffer');
-   await save(sfFile(r)+'.pdf',new Blob([buf],{type:'application/pdf'}))}catch(e){show('Could not make the PDF: '+e.message)}finally{f.remove()}};
+   const buf=await w.html2pdf().set(w.JSON.parse(JSON.stringify({margin:[.5,.5,.5,.5],image:{type:'jpeg',quality:.96},html2canvas:{scale:2,backgroundColor:'#fff'},jsPDF:{unit:'in',format:'letter',orientation:'portrait'},pagebreak:{mode:['css']}}))).from(w.document.querySelector(sel)).outputPdf('arraybuffer');
+   await save(file+'.pdf',new Blob([buf],{type:'application/pdf'}))}catch(e){show('Could not make the PDF: '+e.message)}finally{f.remove()}};
  document.body.appendChild(f)}
+const sfPrint=r=>docPrint(sfDoc(r),sfFile(r)),sfPDF=r=>docPDF(sfDoc(r),sfFile(r),'.sfdoc');
 // form <-> record
 const sfRead=()=>{const f=$('#sfForm'),r={...(SFCUR||{})};SFF.forEach(k=>r[k]=(f.elements[k].value||'').trim());r.noInj=f.elements.noInj.checked;r.marks=SFCUR.marks||[];const e=Object.values(EMP).find(e=>e.name.toLowerCase()==r.name.toLowerCase());r.emp=e?e.k:'';return r};
 const sfDraw=()=>{$('#sfBody').innerHTML=sfFig(SFCUR.marks);$('#sfBody svg').addEventListener('click',ev=>{const m=ev.target.closest('.sfm');if(m){SFCUR.marks.splice(+m.dataset.i,1)}else{const sv=ev.currentTarget,p=sv.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const q=p.matrixTransform(sv.getScreenCTM().inverse());SFCUR.marks.push([Math.round(q.x),Math.round(q.y)]);$('#sfForm').elements.noInj.checked=false}sfDraw()})};
@@ -1192,6 +1216,92 @@ $('#aGo').onclick=async ev=>{ev.preventDefault();const k=$('#aWho').value,at=$('
   if(!at){$('#aAt').focus();return show('What time did '+EMP[k].name+' start on station '+aSt+'?')}
   try{await aAssign(k,aSt,at);$('#aDlg').close();show(EMP[k].name+' on station '+aSt+' from '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
 $('#aClear').onclick=async ev=>{ev.preventDefault();const at=$('#aAt').value||nowHM();if(!confirm('Take everyone off station '+aSt+' at '+hm12(at)+'?'))return;try{await aAssign(null,aSt,at);$('#aDlg').close();show('Station '+aSt+' cleared at '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
+// ---------- SAFETY: Monthly Safety Walk Through + Corrective Action Checklist (from the ARC paper form)
+// Walk-throughs are kept in data/walk.json: {k, date, by, loc, a:{"g1":"Y"|"N"|"NA",...}, notes, ca:[[category,item,action,date],...], sig, sigDate}
+let WALK={},WKCUR=null;
+const WK=[
+ ['g','General Safety',['Are all areas clean and orderly?','Are restrooms clean and stocked with soap, towels, etc.?','Are work areas adequately illuminated?','Is 1st Aid kit available and stocked?','Are outside pathways/parking lots adequately illuminated?','Are outside pathways / parking lots clean and free of debris?','Are Federal and State labor law posters displayed in prominent location?']],
+ ['f','Floors and Walkways',['Are aisles and walkways clear of obstructions?','Are aisles and walkways that pass near moving machinery arranged so employees are not exposed to a hazard?','Are standard guardrails provided where an aisle or walkway surface is elevated more than 30 inches above an adjacent floor or the ground?','Are there handrails on all stairways having four or more risers?','Are rugs, floor mats, carpets in good condition and free of defects that could be a tripping hazard?','Do you have cords or cables that cross walkways?']],
+ ['x','Exits',['Are all exits marked with an exit sign and properly illuminated?','Are emergency evacuation routes posted?','Are doorways, passageways or stairs that do not lead to exits and which could be mistaken for exits appropriately marked? For example: NOT AN EXIT – STOREROOM','Are all exit doors side hinged?','Are all exit doors kept free of obstructions?','Are all exit doors able to be opened from the inside without special knowledge or keys?']],
+ ['e','Electrical',['Are there at least 3 feet clearance in front of electrical panels / breaker boxes?','Do you have floor tape to outline the required clearance area around electrical panels / breaker boxes?','Do you have signage near the electrical panel / breaker boxes warning of the electrical hazard?','Are circuit breakers properly identified as to what they control?','Are cover plates in place on junction boxes to eliminate exposed wiring?','Are electric hand tools properly grounded or double insulated?','Extension cords and power strips are not daisy chained, and no permanent extensions are in use','Are cords, / plugs free from damage or deterioration?','Are cords kept out of walkways where they could be a tripping hazard?']],
+ ['p','Personal Protective Equipment (PPE)',['Is PPE provided as needed (eye protection, hearing protection, etc.)?','Is PPE cleaned and stored properly?','Is PPE equipment inspected and found to be free from damage / deterioration?','Is there signage to indicate when PPE is required (example: where there is a danger of flying particles – saws, drills, etc.)?']],
+ ['l','Portable Ladders',['Are ladders in good condition - joints between steps and side rails are tight, hardware is secure, moveable parts operate freely?','Are non-slip safety feet provided on each ladder?','Are metal ladders marked with signs noting: CAUTION – DO NOT USE AROUND ELECTRICAL EQUIPMENT?','Are portable ladders stored properly when not in use (secured in an upright position with a cord or chain to prevent it from falling over)?']],
+ ['h','Hand Tools',['Are handles on all hand tools (hammers, screwdrivers, knives) secured tightly to the tool?','Are the handles on all tools free from cracks, breaks, sharp edges or makeshift repairs like tape?','Are blades on cutting tools sharp and free of breaks / chips?','Are tools inspected before use?','When tools are not in use are they stored properly?']],
+ ['o','Power Operated Tools',['Are rotating or moving parts of equipment guarded to prevent physical contact?','If you have saws or similar equipment are guards in place? Do you have PPE (eye / hearing protection) next to the machine? Are there signs indicating PPE is required when operating?']],
+ ['m','Flammable / Combustible Materials',['Is your ink waste being stored in a container for flammable / combustible materials?','Do you have a hazardous waste disposal service pickup your ink waste?','Are approved cabinets used for flammable / combustible materials?']],
+ ['r','Fire Protection',['Fire extinguishers are properly mounted with signs identifying location?','Fire extinguishers are accessible and the area around them is free from obstructions or blockage?','Fire extinguishers are inspected monthly, and the tags are dated and initialed by the person who inspected them?','If you have a sprinkler system, is an 18-inch vertical clearance maintained below all sprinkler heads?']],
+ ['c','Chemical Hazards',['Are chemicals properly labeled in their original containers?','If you have transferred chemicals to a secondary container, is it properly labeled according to GHS standards?','Do you have Safety Data Sheets for all chemicals in a binder and accessible?']]];
+// questions where YES is the problem ("Do you have cords or cables that cross walkways?")
+const WK_YESBAD=new Set(['f6']);
+const wkIssue=(id,v)=>WK_YESBAD.has(id)?v=='Y':v=='N';
+const wkIssues=a=>WK.flatMap(([s,name,qs])=>qs.map((q,i)=>({id:s+(i+1),s:name,n:i+1,q})).filter(x=>wkIssue(x.id,(a||{})[x.id])));
+const wkMonth=d=>d?new Date(d+'T12:00').toLocaleDateString([], {month:'long',year:'numeric'}):'';
+const wkFile=r=>'Monthly Safety Walk Through - '+(r.loc||'ARC Austin')+' - '+(r.date||today);
+function wkDoc(r){const a=r.a||{},box=(id,v)=>`<td class="ck">${a[id]==v?'✔':''}</td>`;
+ const sec=([s,name,qs])=>`<table class="q"><tr><th class="h">${esc(name.toUpperCase())}</th><th>YES</th><th>NO</th><th>N/A</th></tr>${qs.map((q,i)=>`<tr><td>${i+1}.&nbsp; ${esc(q)}</td>${box(s+(i+1),'Y')}${box(s+(i+1),'N')}${box(s+(i+1),'NA')}</tr>`).join('')}</table>`;
+ const pages=[[0,1,2],[3,4,5,6],[7,8,9,10]];const ca=(r.ca||[]).filter(x=>x.some(Boolean));const rows=ca.concat(Array(Math.max(0,6-ca.length)).fill(['','','','']));
+ const logo=`<div class="logo">ARC</div>`;
+ return `<div class="wkdoc"><style>
+.wkdoc{font:10.5px Arial,Helvetica,sans-serif;color:#000;background:#fff}
+.wkdoc .pg{width:7.5in;min-height:9.8in;margin:0 auto;box-sizing:border-box;position:relative;padding-bottom:.3in}
+.wkdoc .pg+.pg{page-break-before:always;break-before:page}
+.wkdoc .logo{text-align:center;font:italic 700 30px Georgia,serif;color:#222;letter-spacing:-1px;margin-bottom:2px}
+.wkdoc h1{text-align:center;color:#d0262d;font-size:21px;margin:0 0 10px;border-bottom:2px solid #d0262d;border-top:1px solid #d0262d;padding:2px 0}
+.wkdoc .meta{display:grid;grid-template-columns:auto 1fr auto 1.4in;gap:8px 8px;align-items:end;font-weight:700;margin:6px 0 10px}.wkdoc .meta span{border-bottom:1px solid #000;min-height:14px;font-weight:400;padding:0 4px}
+.wkdoc .intro{background:#f0f0f0;padding:6px 8px;font-size:9.5px;margin-bottom:10px}
+.wkdoc table{width:100%;border-collapse:collapse;margin-bottom:10px;table-layout:fixed}
+.wkdoc td,.wkdoc th{border:1px solid #444;padding:2px 5px;vertical-align:top;text-align:left}
+.wkdoc table.q th{color:#d0262d;font-size:10px;width:.45in;text-align:center}.wkdoc table.q th.h{width:auto;text-align:left}
+.wkdoc .ck{text-align:center;font-weight:700;font-size:12px}
+.wkdoc .cm{border:1px solid #444;min-height:1.1in;padding:5px;white-space:pre-wrap}
+.wkdoc .ft{position:absolute;bottom:0;right:0;color:#d0262d;font-size:8.5px}
+.wkdoc table.ca th{color:#d0262d;font-size:9.5px}.wkdoc table.ca td{height:.42in}.wkdoc table.ca tr.ex td{height:auto;font-style:italic}
+.wkdoc .sub{text-align:center;font-size:15px;margin:4px 0 10px}
+.wkdoc .cb{background:#eee;color:#d0262d;font-weight:700;text-align:center;margin:28px .3in 0;padding:2px}
+.wkdoc .sig{display:grid;grid-template-columns:1fr 1fr;gap:.4in;margin:22px .3in 0}.wkdoc .sig div{border-bottom:1px solid #000;min-height:18px;padding:0 3px}.wkdoc .sig b{display:block;font-size:9.5px;margin-top:2px}
+</style>
+${pages.map((ix,pi)=>`<div class="pg">${logo}${pi==0?`<h1>MONTHLY SAFETY WALK THROUGH</h1>
+<div class="meta">Completed By:<span>${esc(r.by)}</span>Date:<span>${esc(r.date?sfUS(r.date):'')}</span>ARC Location:<span style="grid-column:2/5">${esc(r.loc)}</span></div>
+<div class="intro">Workplace inspections are required as part of ARC’s Injury and Illness Prevention program. Inspections must be completed by the last day of the month and completed forms scanned and sent to: ARC.Safety@e-arc.com. If there are corrective actions needed, please complete the <b><i>Corrective Action Checklist</i></b>.</div>`:''}
+${ix.map(i=>sec(WK[i])).join('')}${pi==2?`<b>SITE-SPECIFIC INFORMATION / COMMENTS (as needed):</b><div class="cm">${esc(r.notes)}</div>`:''}<div class="ft">Monthly Safety Walk Through</div></div>`).join('')}
+<div class="pg">${logo}<h1>CORRECTIVE ACTION CHECKLIST</h1><div class="sub">LIST INSPECTION ITEMS THAT NEED CORRECTION</div>
+<table class="ca"><tr><th style="width:1.6in">CATEGORY</th><th style="width:.6in">ITEM #</th><th>CORRECTIVE ACTION TAKEN</th><th style="width:1.1in">DATE</th></tr>
+<tr class="ex"><td>(Ex. General Safety)</td><td style="text-align:center">#3</td><td>Replaced hallway light bulb.</td><td>03/18/2025</td></tr>
+${rows.map(x=>`<tr><td>${esc(x[0])}</td><td style="text-align:center">${x[1]?'#'+esc(String(x[1]).replace(/^#/,'')):''}</td><td>${esc(x[2])}</td><td>${esc(x[3]?sfUS(x[3]):'')}</td></tr>`).join('')}</table>
+<div class="cb">COMPLETED BY</div><div class="sig"><div>${esc(r.sig)}<b>SIGNATURE</b></div><div>${esc(r.sigDate?sfUS(r.sigDate):'')}<b>DATE</b></div></div>
+<div class="ft">Corrective Action Checklist</div></div></div>`}
+// the dialog
+function wkOpen(r){WKCUR=r?JSON.parse(JSON.stringify(r)):{k:'w'+Date.now().toString(36),date:today,by:(EMP&&Object.values(EMP).find(e=>/danilo/i.test(e.name))||{}).name||'',loc:'ARC Austin Super Center',a:{},ca:[]};
+ const f=$('#wkForm');['date','by','loc','notes','sig','sigDate'].forEach(n=>f.elements[n].value=WKCUR[n]||'');
+ $('#wkQs').innerHTML=WK.map(([s,name,qs])=>`<h3 class="sfh">${esc(name)}</h3><div class="wkq">${qs.map((q,i)=>{const id=s+(i+1),v=WKCUR.a[id]||'';return `<div class="wkr${wkIssue(id,v)?' bad':''}" data-id="${id}"><span>${i+1}. ${esc(q)}</span><span class="wkb">${['Y','N','NA'].map(o=>`<label><input type="radio" name="q_${id}" value="${o}"${v==o?' checked':''}>${o=='Y'?'Yes':o=='N'?'No':'N/A'}</label>`).join('')}</span></div>`}).join('')}</div>`).join('');
+ wkCaDraw();wkCount();$('#wkTitle').textContent=r?'Monthly Safety Walk Through · '+wkMonth(r.date):'New Monthly Safety Walk Through';
+ $('#wkDel').classList.toggle('hidden',!r||!canWrite);$('#wkSave').disabled=!canWrite;$('#wkDlg').showModal()}
+const wkCats=()=>WK.map(x=>x[1]);
+function wkCaDraw(){$('#wkCa').innerHTML=(WKCUR.ca.length?WKCUR.ca:[['','','','']]).map((x,i)=>`<tr data-i="${i}"><td><select class="c0"><option value=""></option>${wkCats().map(c=>`<option${c==x[0]?' selected':''}>${esc(c)}</option>`).join('')}</select></td><td><input class="c1" value="${esc(x[1])}" size="3" placeholder="#"></td><td><input class="c2" value="${esc(x[2])}" placeholder="What was done to fix it"></td><td><input type="date" class="c3" value="${esc(x[3])}"></td><td><button type="button" class="btn sm" data-del="${i}" title="Remove row">✕</button></td></tr>`).join('')}
+const wkCaRead=()=>[...$('#wkCa').querySelectorAll('tr')].map(tr=>['c0','c1','c2','c3'].map(c=>tr.querySelector('.'+c).value.trim()));
+function wkRead(){const f=$('#wkForm'),r={...WKCUR,a:{}};['date','by','loc','notes','sig','sigDate'].forEach(n=>r[n]=(f.elements[n].value||'').trim());
+ WK.forEach(([s,,qs])=>qs.forEach((q,i)=>{const c=f.querySelector(`input[name="q_${s}${i+1}"]:checked`);if(c)r.a[s+(i+1)]=c.value}));r.ca=wkCaRead().filter(x=>x.some(Boolean));return r}
+function wkCount(){const r=wkRead(),n=Object.keys(r.a).length,tot=WK.reduce((t,x)=>t+x[2].length,0),bad=wkIssues(r.a);
+ $('#wkCount').textContent=`${n} of ${tot} answered · ${bad.length} need${bad.length==1?'s':''} correction`;
+ $$('#wkQs .wkr').forEach(d=>d.classList.toggle('bad',wkIssue(d.dataset.id,r.a[d.dataset.id])))}
+$('#wkQs').addEventListener('change',wkCount);
+$('#wkCa').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;WKCUR.ca=wkCaRead();WKCUR.ca.splice(+b.dataset.del,1);wkCaDraw()});
+$('#wkCaAdd').onclick=()=>{WKCUR.ca=wkCaRead();WKCUR.ca.push(['','','','']);wkCaDraw()};
+$('#wkCaFill').onclick=()=>{const r=wkRead();WKCUR.ca=wkCaRead().filter(x=>x.some(Boolean));let n=0;
+ for(const x of wkIssues(r.a))if(!WKCUR.ca.some(c=>c[0]==x.s&&String(c[1]).replace('#','')==String(x.n))){WKCUR.ca.push([x.s,String(x.n),'','']);n++}
+ wkCaDraw();show(n?`Added ${n} item${n==1?'':'s'} to fix. Fill in what was done and the date.`:'Nothing new to add — every problem item is already listed.',true)};
+$('#wkAllYes').onclick=()=>{WK.forEach(([s,,qs])=>qs.forEach((q,i)=>{const id=s+(i+1);const want=WK_YESBAD.has(id)?'N':'Y';const c=$('#wkForm').querySelector(`input[name="q_${id}"]:checked`);if(!c){const el=$('#wkForm').querySelector(`input[name="q_${id}"][value="${want}"]`);if(el)el.checked=true}}));wkCount()};
+$('#wkSave').onclick=async ev=>{ev.preventDefault();const r=wkRead();if(!r.by||!r.date)return show('Fill in Completed by and the date.');
+ try{await db.doc('swk/'+r.k).set(r);WALK[r.k]=r;$('#wkDlg').close();renderWalk();show('Walk-through saved',true)}catch(e){show('Could not save: '+e.message)}};
+$('#wkPrint').onclick=ev=>{ev.preventDefault();const r=wkRead();docPrint(wkDoc(r),wkFile(r))};
+$('#wkPdf').onclick=ev=>{ev.preventDefault();const r=wkRead();docPDF(wkDoc(r),wkFile(r),'.wkdoc')};
+$('#wkDel').onclick=async ev=>{ev.preventDefault();if(!WALK[WKCUR.k]||!confirm('Delete this walk-through? It stays in the change history.'))return;try{await db.doc('swk/'+WKCUR.k).delete();delete WALK[WKCUR.k];$('#wkDlg').close();renderWalk()}catch(e){show('Could not delete: '+e.message)}};
+$('#wkNew').onclick=()=>wkOpen(null);
+function renderWalk(){if(!$('#wkRows'))return;$('#wkNew').disabled=!canWrite;const all=Object.values(WALK).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const m=today.slice(0,7),done=all.some(r=>(r.date||'').startsWith(m));
+ $('#wkDue').innerHTML=done?`<span class="ok">✔ ${esc(wkMonth(today))} walk-through done</span>`:`<span class="due">${esc(wkMonth(today))} walk-through not done yet · due by the last day of the month</span>`;
+ $('#wkRows').innerHTML=all.map(r=>{const bad=wkIssues(r.a),ca=(r.ca||[]),open=ca.filter(x=>!x[2]||!x[3]).length;return `<tr class="click" data-k="${r.k}"><td>${esc(wkMonth(r.date))}</td><td>${esc(r.date?sfUS(r.date):'')}</td><td>${esc(r.by)}</td><td>${bad.length?`<b class="bad">${bad.length}</b>`:'0'}</td><td>${ca.length?`${ca.length-open} of ${ca.length} done`:'—'}</td><td style="white-space:nowrap"><button class="btn sm" data-a="print">Print</button> <button class="btn sm" data-a="pdf">PDF</button></td></tr>`}).join('')||'<tr><td colspan="6" class="dim">No walk-throughs yet. Use “New walk-through” to fill one out.</td></tr>'}
+$('#wkRows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const r=WALK[tr.dataset.k],a=e.target.closest('[data-a]');if(a){a.dataset.a=='print'?docPrint(wkDoc(r),wkFile(r)):docPDF(wkDoc(r),wkFile(r),'.wkdoc')}else wkOpen(r)});
 const renderRoster=()=>{const q=$('#eQ').value.trim().toLowerCase(),a=$('#eAct').value,sh=$('#eShift').value,ag=$('#eAg').value;
   const all=Object.values(EMP);const ags=[...new Set(all.map(e=>e.agency).filter(Boolean))].sort();
   if($('#eAg').options.length!=ags.length+1){$('#eAg').innerHTML='<option value="">All agencies</option>'+ags.map(x=>`<option${x==ag?' selected':''}>${esc(x)}</option>`).join('');$('#agList').innerHTML=ags.map(x=>`<option value="${esc(x)}">`).join('')}
@@ -1302,6 +1412,7 @@ window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
   if(col=='usr'){if(!b)return 'Users: added '+a.name+' ('+ROLE[a.role]+')';const f=[];if(a.role!==b.role)f.push('role '+ROLE[b.role]+' → '+ROLE[a.role]);if(a.pin!==b.pin)f.push('PIN changed');if(a.active!==b.active)f.push(a.active===false?'turned off':'turned on');return 'Users: '+a.name+(f.length?' · '+f.join(', '):'')}
   if(col=='flr')return 'Floor map: layout updated ('+((a||{}).s||[]).length+' scanners)';
   if(col=='rsc'){const r=a||b;return 'Quality: '+r.k+(a?' marked rescanned':' unmarked as rescanned')}
+  if(col=='swk'){const r=a||b;return 'Safety: monthly walk-through '+(r.date||'')+(!b?' added':!a?' deleted':' updated')}
   if(col=='saf'){const r=a||b;return 'Safety: injury report for '+(r.name||'?')+' on '+(r.date?fmtD(r.date):'?')+(!b?' added':!a?' deleted':' updated')}
   if(col=='trn'){const e=a||b;const f=TDEP.filter(d=>(b&&b[d[0]])!==(a&&a[d[0]])).map(d=>d[1]+' '+(TLBL[b&&b[d[0]]]||'not set')+' → '+(TLBL[a&&a[d[0]]]||'not set'));return 'Training: '+nm(e.k)+(f.length?' · '+f.join(', '):'')}
   if(col=='sched'){const s=a||b;return 'Schedule: '+nm(s.emp)+' '+s.day+' '+((b&&b.start)||'—')+' → '+((a&&a.start)||'—')}
@@ -1335,6 +1446,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
     if(!s.docs.length&&!s.metadata.fromCache&&isOwner)$('#seedBox').classList.remove('hidden');
     renderRoster();renderDaily();renderGrid();renderTrain();$('#sfEmpList').innerHTML=Object.values(EMP).filter(e=>e.active).map(e=>`<option value="${esc(e.name)}">`).join('')},e=>show('Roster unavailable: '+e.message));
   db.collection('rsc').onSnapshot(s=>{RSC={};s.docs.forEach(d=>RSC[d.id]=d.data());renderQuality()},()=>{});
+  db.collection('swk').onSnapshot(s=>{WALK={};s.docs.forEach(d=>WALK[d.id]=d.data());renderWalk()},()=>{});
   db.collection('saf').onSnapshot(s=>{SAF={};s.docs.forEach(d=>SAF[d.id]=d.data());renderSafety()},()=>{});
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
