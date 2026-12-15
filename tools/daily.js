@@ -40,6 +40,11 @@ for (const d of dates) {
     const wd = w.getFullYear() + '-' + String(w.getMonth() + 1).padStart(2, '0') + '-' + String(w.getDate()).padStart(2, '0');
     return wd == d ? [q[0], String(q[1]).replace(/^ST(?:ATION)?/i, ''), (u.getDate() != w.getDate() ? 1440 : 0) + u.getHours() * 60 + u.getMinutes(), ...q.slice(3)] : null; }).filter(Boolean);
   const kept = keepQc(qc, rows, (rd('data/trc/' + d + '.json')[d] || {}).qc);
+  // books flagged "Not an error" on the Quality page come off the station's QC count (they stay listed, flagged)
+  let notQc = {}; try { notQc = rd('data/notqc.json') || {}; } catch (e) {}
+  for (const q of qc) { if (!notQc[q[3]]) continue; let best = null;
+    for (const r of rows) if (r[0] == q[0] && r[1] == q[1] && r[4] && (!best || Math.abs(r[2] - q[2]) < Math.abs(best[2] - q[2]))) best = r;
+    if (best) best[4] = 0; }
   const res = A.attribute(rows, stn, emp);
   wr('data/trc/' + d + '.json', { [d]: { date: d, rows, qc, files: ['daily pull ' + today], pulled: new Date().toISOString() } });
   const pf = 'data/prod/' + d.slice(0, 7) + '.json', pm = rd(pf);
