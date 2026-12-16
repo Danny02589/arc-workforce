@@ -494,13 +494,13 @@ tr.off td{opacity:.6}
       <label>To<input type="date" id="pTo"></label>
       <label>Shift<select id="pShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
       <label>Project<select id="pProj"><option value="">All projects</option><option value="hb">Hubble</option><option value="pb">Press</option><option value="eb">Egret</option></select></label>
-      <label>Sort by<select id="pSort"><option value="b">Books</option><option value="bph">Books per hour</option><option value="pg">Pages</option><option value="v">Book value</option><option value="fp">QC fail %</option><option value="n">Name</option></select></label>
+      <label>Sort by<select id="pSort"><option value="b">Books</option><option value="bph">Books per hour</option><option value="pg">Pages</option><option value="v">Book value</option><option value="fp">QC pass %</option><option value="n">Name</option></select></label>
       <button class="btn pri" id="pRun">Show</button>
       <button class="btn dl" id="pXls">Export to Excel</button>
     </div>
     <div id="pSum" class="note" style="margin-bottom:10px"></div>
     <div class="stats" id="pStats"></div>
-    <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Days</th><th class="n">Books</th><th class="n">Hubble</th><th class="n">Press</th><th class="n">Egret</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th><th class="n">Fail %</th><th class="n">Book value</th></tr></thead><tbody id="pRows"></tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Days</th><th class="n">Books</th><th class="n">Hubble</th><th class="n">Press</th><th class="n">Egret</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th><th class="n">QC pass %</th><th class="n">Book value</th></tr></thead><tbody id="pRows"></tbody></table></div>
     <p class="note">Daily totals per person, from the scan trace and station board (scan sheets before Dec 2026). Hours run from first to last scan, minus the break. Click a row for that person's days.</p>
   </section>
 
@@ -516,7 +516,7 @@ tr.off td{opacity:.6}
     <div class="bar">
       <label>From<input type="date" id="kFrom"></label>
       <label>To<input type="date" id="kTo"></label>
-      <label id="kMetL" class="hidden">Show<select id="kMet"><option value="b">Books</option><option value="pg">Pages</option><option value="bph">Books per hour</option><option value="pph">Pages per hour</option><option value="fp">QC fail %</option></select></label>
+      <label id="kMetL" class="hidden">Show<select id="kMet"><option value="b">Books</option><option value="pg">Pages</option><option value="bph">Books per hour</option><option value="pph">Pages per hour</option><option value="fp">QC pass %</option></select></label>
       <label>Search<input id="kQ" placeholder="Name" style="width:170px"></label>
       <button class="btn" id="kAll">All days</button>
       <button class="btn dl" id="kXls">Export to Excel</button>
@@ -524,7 +524,7 @@ tr.off td{opacity:.6}
     <div id="kSum" class="note" style="margin-bottom:10px"></div>
     <div class="stats" id="kStats"></div>
     <div class="scroll"><table><thead id="kHead"></thead><tbody id="kRows"></tbody></table></div>
-    <p class="note">Per hour = total ÷ hours from first to last scan, minus the break. Per day = total ÷ days scanned. QC fail % = books with a scanner mistake ÷ books scanned. Today counts in the averages once the day is over. Books scanned by someone who wasn't on the station board are left out. Click a person for their days, or a date to see only that day.</p>
+    <p class="note">Per hour = total ÷ hours from first to last scan, minus the break. Per day = total ÷ days scanned. QC pass % = books with no scanner mistake ÷ books scanned. Today counts in the averages once the day is over. Books scanned by someone who wasn't on the station board are left out. Click a person for their days, or a date to see only that day.</p>
   </section>
 
   <section id="v-staff" class="panel hidden">
@@ -998,7 +998,7 @@ const fmt=n=>Math.round(n).toLocaleString();
 const money=n=>'$'+(Math.round(n)||0).toLocaleString();
 let PR=null;
 const prodRange=async(from,to)=>(await db.collection('prod').where('date','>=',from).where('date','<=',to).get()).docs.map(d=>d.data());
-const sumP=(recs,proj)=>{const t={days:0,b:0,pb:0,hb:0,eb:0,pg:0,m:0,f:0,v:0};recs.forEach(({v})=>{const pb=v.pb||0,hb=v.hb||0,eb=v.eb||0;if(proj=='pb'&&!pb)return;if(proj=='hb'&&!hb)return;if(proj=='eb'&&!eb)return;t.days++;t.pb+=pb;t.hb+=hb;t.eb+=eb;t.b+=proj=='pb'?pb:proj=='hb'?hb:proj=='eb'?eb:pb+hb+eb;t.pg+=v.pg||0;t.m+=v.m||0;t.f+=v.f||0;t.v+=v.v||0});t.bph=t.m?t.b/(t.m/60):0;t.fp=t.b?t.f/t.b:0;return t};
+const sumP=(recs,proj)=>{const t={days:0,b:0,pb:0,hb:0,eb:0,pg:0,m:0,f:0,v:0};recs.forEach(({v})=>{const pb=v.pb||0,hb=v.hb||0,eb=v.eb||0;if(proj=='pb'&&!pb)return;if(proj=='hb'&&!hb)return;if(proj=='eb'&&!eb)return;t.days++;t.pb+=pb;t.hb+=hb;t.eb+=eb;t.b+=proj=='pb'?pb:proj=='hb'?hb:proj=='eb'?eb:pb+hb+eb;t.pg+=v.pg||0;t.m+=v.m||0;t.f+=v.f||0;t.v+=v.v||0});t.bph=t.m?t.b/(t.m/60):0;t.fp=t.b?1-t.f/t.b:0;return t};
 async function runProd(){if(!db)return;const from=$('#pFrom').value,to=$('#pTo').value,sh=$('#pShift').value,proj=$('#pProj').value,so=$('#pSort').value;if(!from||!to||from>to)return show('Pick a valid date range.');
   $('#pSum').textContent='Loading…';
   try{const docs=await prodRange(from,to);const by={};docs.forEach(d=>Object.entries(d.r||{}).forEach(([k,v])=>{if(v)(by[k]=by[k]||[]).push({d:d.date,v})}));
@@ -1006,7 +1006,7 @@ async function runProd(){if(!db)return;const from=$('#pFrom').value,to=$('#pTo')
     const S={n:(a,b)=>nm(a.k).localeCompare(nm(b.k)),fp:(a,b)=>b.fp-a.fp};rows.sort(S[so]||((a,b)=>b[so]-a[so]));
     PR={from,to,rows,proj};const T=rows.reduce((t,r)=>{['b','pb','hb','eb','pg','m','f','v'].forEach(x=>t[x]=(t[x]||0)+r[x]);return t},{});
     $('#pSum').textContent=`${from} to ${to} · ${docs.length} production days · ${rows.length} people${sh?' · '+sh+' shift':''}`+(docs.length?'':' · no production numbers saved for these dates yet');
-    $('#pStats').innerHTML=[['Books',fmt(T.b||0)],['Hubble',fmt(T.hb||0)],['Press',fmt(T.pb||0)],['Egret',fmt(T.eb||0)],['Pages',fmt(T.pg||0)],['Books/hr',T.m?(T.b/(T.m/60)).toFixed(1):'—'],['QC fail %',T.b?(100*T.f/T.b).toFixed(1)+'%':'—'],['Book value',money(T.v||0)]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+    $('#pStats').innerHTML=[['Books',fmt(T.b||0)],['Hubble',fmt(T.hb||0)],['Press',fmt(T.pb||0)],['Egret',fmt(T.eb||0)],['Pages',fmt(T.pg||0)],['Books/hr',T.m?(T.b/(T.m/60)).toFixed(1):'—'],['QC pass %',T.b?(100-100*T.f/T.b).toFixed(1)+'%':'—'],['Book value',money(T.v||0)]].map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
     $('#pRows').innerHTML=rows.map((r,i)=>`<tr class="click" data-i="${i}"><td>${esc(nm(r.k))}</td><td>${esc(r.e?r.e.shift:'')}</td><td class="n">${r.days}</td><td class="n"><b>${fmt(r.b)}</b></td><td class="n">${fmt(r.hb)}</td><td class="n">${fmt(r.pb)}</td><td class="n">${fmt(r.eb)}</td><td class="n">${fmt(r.pg)}</td><td class="n">${(r.m/60).toFixed(1)}</td><td class="n">${r.bph.toFixed(1)}</td><td class="n">${r.f}</td><td class="n">${(100*r.fp).toFixed(1)}%</td><td class="n">${money(r.v)}</td></tr>`).join('')||'<tr><td colspan="12" class="dim">No production numbers in this range.</td></tr>'}
   catch(e){$('#pSum').textContent='';show('Could not load production: '+e.message)}}
 $('#pRun').onclick=runProd;['#pShift','#pProj','#pSort'].forEach(s=>$(s).onchange=runProd);
@@ -1014,7 +1014,7 @@ $('#pRows').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;co
   $('#pTitle').textContent=nm(r.k)+' · '+PR.from+' to '+PR.to;
   $('#pBody').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Station</th><th class="n">Hubble</th><th class="n">Press</th><th class="n">Egret</th><th class="n">Pages</th><th>First–last scan</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th></tr></thead><tbody>${r.recs.map(({d,v})=>{const b=(v.pb||0)+(v.hb||0)+(v.eb||0);return `<tr><td>${esc(d)}</td><td>${esc(v.st||'')}</td><td class="n">${v.hb||0}</td><td class="n">${v.pb||0}</td><td class="n">${v.eb||0}</td><td class="n">${fmt(v.pg||0)}</td><td style="white-space:nowrap">${esc(t12(v.fs))}${v.ls?' – '+esc(t12(v.ls)):''}</td><td class="n">${((v.m||0)/60).toFixed(1)}</td><td class="n">${v.m?(b/(v.m/60)).toFixed(1):''}</td><td class="n">${v.f||0}</td></tr>`}).join('')}</tbody></table></div>`;$('#pDlg').showModal()};
 $('#pXls').onclick=async()=>{if(!PR)return show('Show a range first.');await loadXLSX();
-  const aoa=[['Employee','Shift','Days','Books','Hubble','Press','Egret','Pages','Hours','Books/hr','QC fails','Fail %','Book value']].concat(PR.rows.map(r=>[nm(r.k),r.e?r.e.shift:'',r.days,r.b,r.hb,r.pb,r.eb,r.pg,+(r.m/60).toFixed(2),+r.bph.toFixed(1),r.f,+(100*r.fp).toFixed(1),+r.v.toFixed(2)]));
+  const aoa=[['Employee','Shift','Days','Books','Hubble','Press','Egret','Pages','Hours','Books/hr','QC fails','QC pass %','Book value']].concat(PR.rows.map(r=>[nm(r.k),r.e?r.e.shift:'',r.days,r.b,r.hb,r.pb,r.eb,r.pg,+(r.m/60).toFixed(2),+r.bph.toFixed(1),r.f,+(100*r.fp).toFixed(1),+r.v.toFixed(2)]));
   const det=[['Date','Employee','Shift','Station','Hubble','Press','Egret','Pages','Hours','QC fails','Book value','First scan','Last scan']];PR.rows.forEach(r=>r.recs.forEach(({d,v})=>det.push([d,nm(r.k),r.e?r.e.shift:'',v.st||'',v.hb||0,v.pb||0,v.eb||0,v.pg||0,+((v.m||0)/60).toFixed(2),v.f||0,v.v||0,v.fs||'',v.ls||''])));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Summary');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily detail');
   save(`Productivity ${PR.from} to ${PR.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
@@ -1024,7 +1024,7 @@ const KPI_START='2026-12-14',KTRC={};
 let KP=null,kMode='avg',kSort='b',kDir=-1,kRun=0;
 $('#kFrom').value=KPI_START;$('#kTo').value=today;
 const kCalc=recs=>{const t={days:recs.length,b:0,pg:0,m:0,f:0};recs.forEach(({v})=>{t.b+=v.b;t.pg+=v.pg;t.m+=v.m;t.f+=v.f});
-  const h=t.m/60;return {...t,bph:h?t.b/h:null,pph:h?t.pg/h:null,bpd:t.days?t.b/t.days:null,ppd:t.days?t.pg/t.days:null,fp:t.b?100*t.f/t.b:null}};
+  const h=t.m/60;return {...t,bph:h?t.b/h:null,pph:h?t.pg/h:null,bpd:t.days?t.b/t.days:null,ppd:t.days?t.pg/t.days:null,fp:t.b?100-100*t.f/t.b:null}};
 const kFmt=(k,x)=>x==null?'—':k=='fp'?x.toFixed(1)+'%':k=='bph'||k=='bpd'?x.toFixed(1):fmt(x);
 // first and last punch, from the note the punch upload leaves on the attendance mark
 const kClock=r=>{const o={};for(const [k,v] of Object.entries(r||{})){const m=String(v&&v.n||'').match(/First punch (\d+:\d\d [AP]M)(?: · last (\d+:\d\d [AP]M))?/);if(!m)continue;
@@ -1049,11 +1049,11 @@ function kRowsNow(){const q=$('#kQ').value.trim().toLowerCase(),only=KP.ds.lengt
   const val=r=>kSort=='name'||kSort=='sh'?r[kSort]:kMode=='day'?(KP.ds.includes(kSort)?(r.day[kSort]||{})[$('#kMet').value]:r[kAvgKey()]):r[kSort];
   return all.sort((a,b)=>{const x=val(a),y=val(b);if(x==null||y==null)return (x==null)-(y==null)||a.name.localeCompare(b.name);return (typeof x=='string'?x.localeCompare(y):x-y)*kDir||a.name.localeCompare(b.name)})}
 const kAvgKey=()=>({b:'bpd',pg:'ppd'})[$('#kMet').value]||$('#kMet').value;
-const KCOL=[['days','Days'],['b','Books'],['pg','Pages'],['bph','Books / hr'],['pph','Pages / hr'],['bpd','Books / day'],['ppd','Pages / day'],['fp','QC fail %']];
+const KCOL=[['days','Days'],['b','Books'],['pg','Pages'],['bph','Books / hr'],['pph','Pages / hr'],['bpd','Books / day'],['ppd','Pages / day'],['fp','QC pass %']];
 function renderKpi(){if(!KP)return;const rows=kRowsNow(),T=kCalc(rows.flatMap(r=>r.done)),un=KP.ds.reduce((n,d)=>n+KP.un[d],0),day=kMode=='day',met=$('#kMet').value;
   $('#kMetL').classList.toggle('hidden',!day);$$('#kMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==kMode));
   $('#kSum').textContent=KP.ds.length?`${fmtD(KP.ds[0])}${KP.ds.length>1?' to '+fmtD(KP.ds[KP.ds.length-1]):''} · ${KP.ds.length} day${KP.ds.length>1?'s':''} · ${rows.length} people${SHIFT?' · '+SHIFT+' shift':''}`+(KP.ds.includes(today)?(KP.ds.length>1?' · averages leave out today until it is over':' · today so far'):'')+(un?` · ${fmt(un)} books had no one on the station board`:''):'No scans with names on the board for these dates.';
-  $('#kStats').innerHTML=[['bph','Books per hour'],['pph','Pages per hour'],['bpd','Books per day'],['ppd','Pages per day'],['fp','QC fail %']].map(([k,t])=>`<div><b>${kFmt(k,T[k])}</b><span>${t}${k=='fp'?'':', per person'}</span></div>`).join('');
+  $('#kStats').innerHTML=[['bph','Books per hour'],['pph','Pages per hour'],['bpd','Books per day'],['ppd','Pages per day'],['fp','QC pass %']].map(([k,t])=>`<div><b>${kFmt(k,T[k])}</b><span>${t}${k=='fp'?'':', per person'}</span></div>`).join('');
   const th=(s,t,c='n')=>`<th class="${c}" data-s="${s}"${kSort==s?` aria-sort="${kDir<0?'descending':'ascending'}"`:''}>${t}</th>`;
   const ds=KP.ds.slice().reverse();
   $('#kHead').innerHTML='<tr>'+th('name','Employee','nm')+th('sh','Shift','')+(day?th('avg',({b:'Avg / day',pg:'Avg / day'})[met]||'Average')+ds.map(d=>`<th class="n" data-d="${d}" title="Show only this day">${DAYS[parseD(d).getDay()].slice(0,3)} ${fmtD(d)}${d==today?' (so far)':''}</th>`).join(''):KCOL.map(([s,t])=>th(s,t)).join(''))+'</tr>';
@@ -1065,10 +1065,10 @@ $('#kAll').onclick=()=>{$('#kFrom').value=KPI_START;$('#kTo').value=today;runKpi
 $('#kHead').onclick=e=>{const d=e.target.closest('th[data-d]');if(d){$('#kFrom').value=$('#kTo').value=d.dataset.d;kMode='avg';kSort='b';kDir=-1;return runKpi()}
   const t=e.target.closest('th[data-s]');if(!t)return;const s=t.dataset.s;if(kSort==s)kDir=-kDir;else{kSort=s;kDir=s=='name'||s=='sh'?1:-1}renderKpi()};
 $('#kRows').onclick=e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const k=tr.dataset.k;const dl=$('#pDlg');dl.style.maxWidth='760px';dl.addEventListener('close',()=>dl.style.maxWidth='',{once:true});$('#pTitle').textContent=nm(k)+' · daily numbers';
-  $('#pBody').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Station</th><th class="n">Books</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">Pages/hr</th><th class="n">QC fails</th><th class="n">QC fail %</th></tr></thead><tbody>${KP.by[k].slice().reverse().map(r=>{const c=kCalc([r]);return `<tr><td style="white-space:nowrap">${esc(fmtD(r.d))}${r.d==today?' <span class="note">so far</span>':''}</td><td>${esc(r.v.st)}</td><td class="n">${fmt(c.b)}</td><td class="n">${fmt(c.pg)}</td><td class="n">${(c.m/60).toFixed(1)}</td><td class="n">${kFmt('bph',c.bph)}</td><td class="n">${kFmt('pph',c.pph)}</td><td class="n">${c.f}</td><td class="n">${kFmt('fp',c.fp)}</td></tr>`}).join('')}</tbody></table></div>`;$('#pDlg').showModal()};
+  $('#pBody').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Station</th><th class="n">Books</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">Pages/hr</th><th class="n">QC fails</th><th class="n">QC pass %</th></tr></thead><tbody>${KP.by[k].slice().reverse().map(r=>{const c=kCalc([r]);return `<tr><td style="white-space:nowrap">${esc(fmtD(r.d))}${r.d==today?' <span class="note">so far</span>':''}</td><td>${esc(r.v.st)}</td><td class="n">${fmt(c.b)}</td><td class="n">${fmt(c.pg)}</td><td class="n">${(c.m/60).toFixed(1)}</td><td class="n">${kFmt('bph',c.bph)}</td><td class="n">${kFmt('pph',c.pph)}</td><td class="n">${c.f}</td><td class="n">${kFmt('fp',c.fp)}</td></tr>`}).join('')}</tbody></table></div>`;$('#pDlg').showModal()};
 $('#kXls').onclick=async()=>{if(!KP)return show('Nothing to export yet.');await loadXLSX();const rd=(x,n=1)=>x==null?'':+x.toFixed(n),rows=kRowsNow();
   const aoa=[['Employee','Shift',...KCOL.map(c=>c[1])]].concat(rows.map(r=>[r.name,r.sh,r.days,r.b,r.pg,rd(r.bph),rd(r.pph),rd(r.bpd),rd(r.ppd),rd(r.fp)]));
-  const det=[['Date','Employee','Shift','Station','Books','Pages','Hours','Books / hr','Pages / hr','QC fails','QC fail %']];rows.forEach(r=>r.recs.forEach(x=>{const c=kCalc([x]);det.push([x.d,r.name,r.sh,x.v.st,c.b,c.pg,rd(c.m/60,2),rd(c.bph),rd(c.pph),c.f,rd(c.fp)])}));
+  const det=[['Date','Employee','Shift','Station','Books','Pages','Hours','Books / hr','Pages / hr','QC fails','QC pass %']];rows.forEach(r=>r.recs.forEach(x=>{const c=kCalc([x]);det.push([x.d,r.name,r.sh,x.v.st,c.b,c.pg,rd(c.m/60,2),rd(c.bph),rd(c.pph),c.f,rd(c.fp)])}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Averages');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily numbers');
   save(`KPIs ${KP.from} to ${KP.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 
