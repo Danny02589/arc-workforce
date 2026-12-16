@@ -1247,10 +1247,10 @@ const fLayout=()=>(fEditL||(FLR&&FLR.s)||FLR_DEFAULT);
 function renderFloor(){if(!$('#fMap'))return;const L=fLayout(),edit=!!fEditL,sh=$('#fShift').value,q=$('#fQ').value.trim().toLowerCase();
   const by={};((fTrc&&fTrc.rows)||[]).forEach(r=>{if(sh&&(sh=='2nd'?r[2]<870:r[2]>=870))return;const st=String(r[1]).replace(/\D/g,'');const o=by[st]||(by[st]={n:0,f:0,pg:0,p:{}});o.n++;o.f+=r[4]?1:0;o.pg+=r[3]||0;o.p[r[0]]=(o.p[r[0]]||0)+1});
   // on the map: who is on each station now (today) or who worked it (other days)
-  const isToday=($('#fDay').value||today)==today,nm=nowHM(),who={};
-  // today: whoever is on the station right now, whatever their roster shift; other days: whoever worked it during the chosen shift
+  const isToday=($('#fDay').value||today)==today,nm=nowHM(),who={},live=isToday&&sh==(nm>='14:30'?'2nd':'1st');
+  // whoever is on (or set to start on) the station during the chosen shift; during the shift that's on now, people who already left are dropped. 1st-shift people end at 2:30 unless put on at 2:30 or later (overtime)
   Object.entries((fStn&&fStn.r)||{}).forEach(([k,v])=>{const e=EMP[k];if(!e)return;
-    for(const [st,f,t0] of segOf(v)){const ef=effF(k,f),t=effT(k,f,t0);if(isToday?(ef>nm||(t&&t<=nm)):(sh=='1st'&&ef>='14:30')||(sh=='2nd'&&t&&t<='14:30'))continue;const w=who[st]||(who[st]=[]);if(!w.includes(e.name))w.push(e.name)}});
+    for(const [st,f,t0] of segOf(v)){const ef=effF(k,f),t=effT(k,f,t0);if((live&&t&&t<=nm)||(sh=='1st'&&ef>='14:30')||(sh=='2nd'&&t&&t<='14:30'))continue;const w=who[st]||(who[st]=[]);if(!w.includes(e.name))w.push(e.name)}});
   const taken=new Set(L.map(([,r,c])=>r+'|'+c));let h='',nA=0,nW=0;
   if(edit)for(let r=2;r<=19;r++)for(let c=1;c<=18;c++)if(!taken.has(r+'|'+c)&&!taken.has((r-1)+'|'+c))h+=`<div class="fc" data-r="${r}" data-c="${c}" style="grid-row:${r-1};grid-column:${c}" title="Move here"></div>`;
   for(const [st,r,c] of L){const o=by[st]||{n:0,f:0,pg:0,p:{}},w=who[st]||[],pj=Object.entries(o.p).sort((a,b)=>b[1]-a[1])[0];
