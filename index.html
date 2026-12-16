@@ -228,6 +228,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="roster">Roster</button>
     <button role="tab" data-v="train">Training</button>
     <button role="tab" data-v="safety">Safety</button>
+    <button role="tab" data-v="kpi">KPIs</button>
     <button role="tab" data-v="quality">Quality</button>
     <button role="tab" data-v="floor">Floor map</button>
     <button role="tab" data-v="report">Reports</button>
@@ -503,6 +504,29 @@ tr.off td{opacity:.6}
     <p class="note">Daily totals per person, from the scan trace and station board (scan sheets before Dec 2026). Hours run from first to last scan, minus the break. Click a row for that person's days.</p>
   </section>
 
+  <section id="v-kpi" class="panel hidden">
+<style>
+#v-kpi th[data-s],#v-kpi th[data-d]{cursor:pointer}#v-kpi th[data-s]:hover,#v-kpi th[data-d]:hover{color:var(--ink)}
+#v-kpi th[aria-sort]{color:var(--g)}#v-kpi th[aria-sort=descending]::after{content:" ▼"}#v-kpi th[aria-sort=ascending]::after{content:" ▲"}
+#v-kpi td.nm,#v-kpi th.nm{position:sticky;left:0;z-index:1;background:var(--card);white-space:nowrap}#v-kpi th.nm{z-index:2}#v-kpi td.nm{font-weight:600}
+#v-kpi .av{background:var(--bg);font-weight:700}
+</style>
+    <div class="hd"><h1>KPIs<small id="kSub">Per person, since names went on the station board</small></h1>
+      <div class="seg" id="kMode"><button type="button" data-m="avg" aria-pressed="true">Averages</button><button type="button" data-m="day" aria-pressed="false">Day by day</button></div></div>
+    <div class="bar">
+      <label>From<input type="date" id="kFrom"></label>
+      <label>To<input type="date" id="kTo"></label>
+      <label id="kMetL" class="hidden">Show<select id="kMet"><option value="b">Books</option><option value="pg">Pages</option><option value="bph">Books per hour</option><option value="pph">Pages per hour</option><option value="fp">QC fail %</option></select></label>
+      <label>Search<input id="kQ" placeholder="Name" style="width:170px"></label>
+      <button class="btn" id="kAll">All days</button>
+      <button class="btn dl" id="kXls">Export to Excel</button>
+    </div>
+    <div id="kSum" class="note" style="margin-bottom:10px"></div>
+    <div class="stats" id="kStats"></div>
+    <div class="scroll"><table><thead id="kHead"></thead><tbody id="kRows"></tbody></table></div>
+    <p class="note">Per hour = total ÷ hours from first to last scan, minus the break. Per day = total ÷ days scanned. QC fail % = books with a scanner mistake ÷ books scanned. Today counts in the averages once the day is over. Books scanned by someone who wasn't on the station board are left out. Click a person for their days, or a date to see only that day.</p>
+  </section>
+
   <section id="v-staff" class="panel hidden">
 <style>
 .kpi{border-left:4px solid #2BBF9F;padding:4px 0 4px 16px;margin:6px 0 18px}
@@ -656,7 +680,7 @@ tr.off td{opacity:.6}
 </form></dialog>
 <dialog id="pDlg"><form method="dialog"><h2 id="pTitle"></h2><div id="pBody"></div><div class="acts"><button class="btn">Close</button></div></form></dialog>
 
-<script src="attrib.js"></script>
+<script src="attrib.js?v=2"></script>
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -675,10 +699,10 @@ const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?'
 
 // ---------- tabs
 const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad()};
+const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','quality','floor','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -727,7 +751,7 @@ $('#gBody').addEventListener('click',e=>{const b=e.target.closest('button.ni');i
   $('#cWho').textContent=EMP[k].name+' · '+DAYS[parseD(d).getDay()]+', '+fmtD(d)+(v.s?' · '+v.s:'');$('#cEx').checked=!!v.x;$('#cNote').value=v.n||'';$('#cSave').disabled=!canWrite;$('#cDlg').showModal()});
 $('#cForm').addEventListener('submit',async ev=>{if(!ev.submitter||ev.submitter.value!='save')return;ev.preventDefault();const {k,d}=cellSel;const cur=((gDocs[d]||{}).r||{})[k]||{};const x=$('#cEx').checked,n=$('#cNote').value.trim();const s=cur.s||'';
   try{await setDay(d,k,s||x||n?{s,x,n}:null);$('#cDlg').close();show('Saved note for '+EMP[k].name,true)}catch(err){show('Could not save: '+err.message)}});
-$('#shiftAll').onclick=()=>{SHIFT=SHIFT==''?'1st':SHIFT=='1st'?'2nd':'';$('#shiftAll').textContent='Shift: '+(SHIFT||'All')+' ⟳';['#rShift','#pShift','#eShift'].forEach(s=>$(s).value=SHIFT);renderGrid();renderDaily();renderRoster();if(REP)runReport();if(PR)runProd();if(ST)runStaff()};
+$('#shiftAll').onclick=()=>{SHIFT=SHIFT==''?'1st':SHIFT=='1st'?'2nd':'';$('#shiftAll').textContent='Shift: '+(SHIFT||'All')+' ⟳';['#rShift','#pShift','#eShift'].forEach(s=>$(s).value=SHIFT);renderGrid();renderDaily();renderRoster();if(REP)runReport();if(PR)runProd();if(ST)runStaff();if(KP)renderKpi()};
 
 // ---------- TODAY (Overview: attendance + stations + production for one day)
 $('#dDate').value=today;
@@ -994,6 +1018,59 @@ $('#pXls').onclick=async()=>{if(!PR)return show('Show a range first.');await loa
   const det=[['Date','Employee','Shift','Station','Hubble','Press','Egret','Pages','Hours','QC fails','Book value','First scan','Last scan']];PR.rows.forEach(r=>r.recs.forEach(({d,v})=>det.push([d,nm(r.k),r.e?r.e.shift:'',v.st||'',v.hb||0,v.pb||0,v.eb||0,v.pg||0,+((v.m||0)/60).toFixed(2),v.f||0,v.v||0,v.fs||'',v.ls||''])));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Summary');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily detail');
   save(`Productivity ${PR.from} to ${PR.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+
+// ---------- KPIS (per person, from the first day names went on the station board)
+const KPI_START='2026-12-14',KTRC={};
+let KP=null,kMode='avg',kSort='b',kDir=-1,kRun=0;
+$('#kFrom').value=KPI_START;$('#kTo').value=today;
+const kCalc=recs=>{const t={days:recs.length,b:0,pg:0,m:0,f:0};recs.forEach(({v})=>{t.b+=v.b;t.pg+=v.pg;t.m+=v.m;t.f+=v.f});
+  const h=t.m/60;return {...t,bph:h?t.b/h:null,pph:h?t.pg/h:null,bpd:t.days?t.b/t.days:null,ppd:t.days?t.pg/t.days:null,fp:t.b?100*t.f/t.b:null}};
+const kFmt=(k,x)=>x==null?'—':k=='fp'?x.toFixed(1)+'%':k=='bph'||k=='bpd'?x.toFixed(1):fmt(x);
+// first and last punch, from the note the punch upload leaves on the attendance mark
+const kClock=r=>{const o={};for(const [k,v] of Object.entries(r||{})){const m=String(v&&v.n||'').match(/First punch (\d+:\d\d [AP]M)(?: · last (\d+:\d\d [AP]M))?/);if(!m)continue;
+  const w=t=>{const x=toMin(t);return x==null?null:x<240?x+1440:x};o[k]=[w(m[1]),m[2]?w(m[2]):null]}return o};
+async function runKpi(){if(!db)return;let from=$('#kFrom').value,to=$('#kTo').value;if(!from||!to||from>to)return show('Pick a valid date range.');
+  if(from<KPI_START){from=KPI_START;$('#kFrom').value=from}if(to<from){to=from;$('#kTo').value=to}
+  const run=++kRun;$('#kSum').textContent='Loading…';
+  try{const rng=c=>db.collection(c).where('date','>=',from).where('date','<=',to).get().then(q=>q.docs.map(d=>d.data()));
+    const [stn,att]=await Promise.all([rng('stn'),rng('att')]);const A=Object.fromEntries(att.map(d=>[d.date,d.r]));
+    const days=stn.filter(d=>Object.keys(d.r||{}).length).sort((a,b)=>a.date<b.date?-1:1),rows={};
+    for(let i=0;i<days.length;i+=6)await Promise.all(days.slice(i,i+6).map(async({date})=>{const c=KTRC[date];
+      if(!c||Date.now()-c.at>(date==today?60e3:600e3)){const t=await db.doc('trc/'+date).get();KTRC[date]={at:Date.now(),rows:(t.exists&&t.data().rows)||[]}}rows[date]=KTRC[date].rows}));
+    if(run!=kRun)return;
+    const by={},un={},ds=[];for(const {date,r} of days){if(!rows[date].length)continue;ds.push(date);const res=ARCPROD.attribute(rows[date],r,EMP,kClock(A[date]));
+      un[date]=Object.values(res.u).reduce((n,o)=>n+o.n,0);
+      for(const [k,v] of Object.entries(res.r))(by[k]=by[k]||[]).push({d:date,v:{...v,b:v.pb+v.hb+v.eb}})}
+    KP={from,to,ds,by,un};renderKpi()}
+  catch(e){if(run==kRun){$('#kSum').textContent='';show('Could not load KPIs: '+e.message)}}}
+function kRowsNow(){const q=$('#kQ').value.trim().toLowerCase(),only=KP.ds.length==1&&KP.ds[0]==today;
+  const all=Object.entries(KP.by).map(([k,recs])=>({k,name:nm(k),sh:(EMP[k]||{}).shift||'',recs,day:Object.fromEntries(recs.map(r=>[r.d,kCalc([r])])),done:recs.filter(r=>only||r.d!=today)}))
+    .filter(r=>(!SHIFT||r.sh==SHIFT)&&(!q||r.name.toLowerCase().includes(q))).map(r=>({...r,...kCalc(r.done)}));
+  const val=r=>kSort=='name'||kSort=='sh'?r[kSort]:kMode=='day'?(KP.ds.includes(kSort)?(r.day[kSort]||{})[$('#kMet').value]:r[kAvgKey()]):r[kSort];
+  return all.sort((a,b)=>{const x=val(a),y=val(b);if(x==null||y==null)return (x==null)-(y==null)||a.name.localeCompare(b.name);return (typeof x=='string'?x.localeCompare(y):x-y)*kDir||a.name.localeCompare(b.name)})}
+const kAvgKey=()=>({b:'bpd',pg:'ppd'})[$('#kMet').value]||$('#kMet').value;
+const KCOL=[['days','Days'],['b','Books'],['pg','Pages'],['bph','Books / hr'],['pph','Pages / hr'],['bpd','Books / day'],['ppd','Pages / day'],['fp','QC fail %']];
+function renderKpi(){if(!KP)return;const rows=kRowsNow(),T=kCalc(rows.flatMap(r=>r.done)),un=KP.ds.reduce((n,d)=>n+KP.un[d],0),day=kMode=='day',met=$('#kMet').value;
+  $('#kMetL').classList.toggle('hidden',!day);$$('#kMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==kMode));
+  $('#kSum').textContent=KP.ds.length?`${fmtD(KP.ds[0])}${KP.ds.length>1?' to '+fmtD(KP.ds[KP.ds.length-1]):''} · ${KP.ds.length} day${KP.ds.length>1?'s':''} · ${rows.length} people${SHIFT?' · '+SHIFT+' shift':''}`+(KP.ds.includes(today)?(KP.ds.length>1?' · averages leave out today until it is over':' · today so far'):'')+(un?` · ${fmt(un)} books had no one on the station board`:''):'No scans with names on the board for these dates.';
+  $('#kStats').innerHTML=[['bph','Books per hour'],['pph','Pages per hour'],['bpd','Books per day'],['ppd','Pages per day'],['fp','QC fail %']].map(([k,t])=>`<div><b>${kFmt(k,T[k])}</b><span>${t}${k=='fp'?'':', per person'}</span></div>`).join('');
+  const th=(s,t,c='n')=>`<th class="${c}" data-s="${s}"${kSort==s?` aria-sort="${kDir<0?'descending':'ascending'}"`:''}>${t}</th>`;
+  const ds=KP.ds.slice().reverse();
+  $('#kHead').innerHTML='<tr>'+th('name','Employee','nm')+th('sh','Shift','')+(day?th('avg',({b:'Avg / day',pg:'Avg / day'})[met]||'Average')+ds.map(d=>`<th class="n" data-d="${d}" title="Show only this day">${DAYS[parseD(d).getDay()].slice(0,3)} ${fmtD(d)}${d==today?' (so far)':''}</th>`).join(''):KCOL.map(([s,t])=>th(s,t)).join(''))+'</tr>';
+  $('#kRows').innerHTML=rows.map(r=>`<tr class="click" data-k="${esc(r.k)}"><td class="nm">${esc(r.name)}</td><td>${esc(r.sh)}</td>`+(day?`<td class="n av">${kFmt(kAvgKey(),r[kAvgKey()])}</td>`+ds.map(d=>`<td class="n">${r.day[d]?kFmt(met,r.day[d][met]):''}</td>`).join('')
+    :KCOL.map(([s])=>`<td class="n">${r.days?kFmt(s,r[s]):s=='days'?'0':'—'}</td>`).join(''))+'</tr>').join('')||`<tr><td colspan="${day?3+ds.length:10}" class="dim">No one matches.</td></tr>`}
+$('#kMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;kMode=b.dataset.m;kSort=kMode=='day'?'avg':'b';kDir=-1;renderKpi()};
+['#kFrom','#kTo'].forEach(s=>$(s).onchange=runKpi);$('#kMet').onchange=renderKpi;$('#kQ').oninput=renderKpi;
+$('#kAll').onclick=()=>{$('#kFrom').value=KPI_START;$('#kTo').value=today;runKpi()};
+$('#kHead').onclick=e=>{const d=e.target.closest('th[data-d]');if(d){$('#kFrom').value=$('#kTo').value=d.dataset.d;kMode='avg';kSort='b';kDir=-1;return runKpi()}
+  const t=e.target.closest('th[data-s]');if(!t)return;const s=t.dataset.s;if(kSort==s)kDir=-kDir;else{kSort=s;kDir=s=='name'||s=='sh'?1:-1}renderKpi()};
+$('#kRows').onclick=e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const k=tr.dataset.k;const dl=$('#pDlg');dl.style.maxWidth='760px';dl.addEventListener('close',()=>dl.style.maxWidth='',{once:true});$('#pTitle').textContent=nm(k)+' · daily numbers';
+  $('#pBody').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Station</th><th class="n">Books</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">Pages/hr</th><th class="n">QC fails</th><th class="n">QC fail %</th></tr></thead><tbody>${KP.by[k].slice().reverse().map(r=>{const c=kCalc([r]);return `<tr><td style="white-space:nowrap">${esc(fmtD(r.d))}${r.d==today?' <span class="note">so far</span>':''}</td><td>${esc(r.v.st)}</td><td class="n">${fmt(c.b)}</td><td class="n">${fmt(c.pg)}</td><td class="n">${(c.m/60).toFixed(1)}</td><td class="n">${kFmt('bph',c.bph)}</td><td class="n">${kFmt('pph',c.pph)}</td><td class="n">${c.f}</td><td class="n">${kFmt('fp',c.fp)}</td></tr>`}).join('')}</tbody></table></div>`;$('#pDlg').showModal()};
+$('#kXls').onclick=async()=>{if(!KP)return show('Nothing to export yet.');await loadXLSX();const rd=(x,n=1)=>x==null?'':+x.toFixed(n),rows=kRowsNow();
+  const aoa=[['Employee','Shift',...KCOL.map(c=>c[1])]].concat(rows.map(r=>[r.name,r.sh,r.days,r.b,r.pg,rd(r.bph),rd(r.pph),rd(r.bpd),rd(r.ppd),rd(r.fp)]));
+  const det=[['Date','Employee','Shift','Station','Books','Pages','Hours','Books / hr','Pages / hr','QC fails','QC fail %']];rows.forEach(r=>r.recs.forEach(x=>{const c=kCalc([x]);det.push([x.d,r.name,r.sh,x.v.st,c.b,c.pg,rd(c.m/60,2),rd(c.bph),rd(c.pph),c.f,rd(c.fp)])}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Averages');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily numbers');
+  save(`KPIs ${KP.from} to ${KP.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 
 // ---------- STAFFING
 let ST=null;
@@ -1481,7 +1558,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','quality','floor','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>

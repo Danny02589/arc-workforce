@@ -70,12 +70,16 @@
       else seg.push({k,st:String(a.st),s:s0,e:at!=null?at:w1,ex:fr!=null||at!=null})}
     return seg}
 
-  function attribute(rows,stn,emp){
+  // clock (optional): {empKey:[first punch, last punch or null]} in minutes of the work day. With it, scans from the other
+  // shift on a one-person station only count for that person if the time clock shows they were here (KPIs screen).
+  function attribute(rows,stn,emp,clock){
     const seg=segments(stn,emp);const by={},u={};
     const pick=(st,m)=>{let best=null;for(const s of seg)if(s.st==st&&m>=s.s&&m<s.e&&(!best||s.s>best.s||(s.s==best.s&&s.ex&&!best.ex)))best=s;
       if(best)return best;
       // outside every window but the station has exactly one person that day: give it to them (early start / stayed late)
-      const own=[...new Set(seg.filter(s=>s.st==st).map(s=>s.k))];return own.length==1?seg.find(s=>s.st==st):null};
+      const own=[...new Set(seg.filter(s=>s.st==st).map(s=>s.k))];if(own.length!=1)return null;const mine=seg.filter(s=>s.st==st);
+      if(clock&&!mine.some(s=>(s.s<SHIFT2)==(m<SHIFT2))){const c=clock[own[0]];const end=c&&(c[1]!=null?c[1]:Math.max(...mine.map(s=>s.s)));if(!c||m<c[0]||m>end)return null}
+      return mine[0]};
     for(const [proj,st,m,pg,f,v] of rows){const s=pick(st,m);
       if(!s){const o=u[st]||(u[st]={n:0,pb:0,hb:0,eb:0,fs:m,ls:m});o.n++;o[proj=='H'?'hb':proj=='E'?'eb':'pb']++;o.fs=Math.min(o.fs,m);o.ls=Math.max(o.ls,m);continue}
       const o=by[s.k]||(by[s.k]={pb:0,hb:0,eb:0,pg:0,f:0,v:0,fs:m,ls:m,sts:new Set()});
