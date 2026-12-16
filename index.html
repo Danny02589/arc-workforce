@@ -592,8 +592,8 @@ tr.off td{opacity:.6}
   <div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn sm" id="aNowB">Now</button><button type="button" class="btn sm" id="aShiftB">Start of their shift</button></div>
   <p class="note" style="margin:8px 0">Books scanned here from that time are credited to them. Whoever is on it comes off at that time, and the scanner leaves any other station.</p>
   <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:14px 0 4px">Today on this station</h3>
-  <table class="ahist"><thead><tr><th>Scanner</th><th>Started</th><th>Left</th></tr></thead><tbody id="aHist"></tbody></table>
-  <p class="note" style="margin:6px 0 0">Wrong time? Change it in the list and click Save times.</p>
+  <table class="ahist"><thead><tr><th>Scanner</th><th>Started</th><th>Left</th><th></th></tr></thead><tbody id="aHist"></tbody></table>
+  <p class="note" style="margin:6px 0 0">Wrong time? Change it in the list and click Save times. Didn't come in? Click Remove.</p>
   <div class="acts"><button class="btn" id="aClear" style="margin-right:auto">Take everyone off</button><button class="btn" id="aFix">Save times</button><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn pri" id="aGo">Assign</button></div>
 </form></dialog>
 <dialog id="wkDlg" style="max-width:none;width:min(940px,96vw)"><form method="dialog" id="wkForm">
@@ -1210,7 +1210,7 @@ function aOpen(st){aSt=String(st);const d=$('#fDay').value||today,r=(fStn&&fStn.
   hist.sort((a,b)=>effF(a.k,a.f).localeCompare(effF(b.k,b.f)));const on=hist.filter(h=>{const t=effT(h.k,h.f,h.t);return (!t||(d==today&&t>nm))&&(effF(h.k,h.f)<=nm||d!=today)}).pop();
   $('#aTitle').textContent='Station '+aSt;$('#aNow').innerHTML=on?`On it now: <b>${esc((EMP[on.k]||{}).name||on.k)}</b>${' since '+esc(hm12(effF(on.k,on.f)))}`:'Nobody on it right now.';
   const dis=canWrite?'':' disabled';
-  $('#aHist').innerHTML=hist.length?hist.map(h=>`<tr data-k="${esc(h.k)}" data-i="${h.i}"><td>${esc((EMP[h.k]||{}).name||h.k)}</td><td><input type="time" class="hf" value="${esc(effF(h.k,h.f))}"${dis}></td><td><input type="time" class="ht" value="${esc(h.t||'')}"${dis} placeholder="${esc(effT(h.k,h.f,''))}" title="${effT(h.k,h.f,'')?'Empty = off at the shift change (2:30 PM)':'Empty while they\'re still on it'}"></td></tr>`).join(''):'<tr><td colspan="3" class="dim">No one assigned today.</td></tr>';
+  $('#aHist').innerHTML=hist.length?hist.map(h=>`<tr data-k="${esc(h.k)}" data-i="${h.i}"><td>${esc((EMP[h.k]||{}).name||h.k)}</td><td><input type="time" class="hf" value="${esc(effF(h.k,h.f))}"${dis}></td><td><input type="time" class="ht" value="${esc(h.t||'')}"${dis} placeholder="${esc(effT(h.k,h.f,''))}" title="${effT(h.k,h.f,'')?'Empty = off at the shift change (2:30 PM)':'Empty while they\'re still on it'}"></td><td><button type="button" class="btn sm arm" title="Remove them from this station, e.g. they didn't come in. Their books here won't be credited to them."${dis}>Remove</button></td></tr>`).join(''):'<tr><td colspan="4" class="dim">No one assigned today.</td></tr>';
   $('#aFix').disabled=!hist.length||!canWrite;
   const off=new Set(Object.entries((dayDocFor(d)||{}).r||{}).filter(([,v])=>OFFS.includes(v.s)).map(([k])=>k));
   $('#aWho').innerHTML='<option value="">Pick a scanner…</option>'+active().filter(e=>!off.has(e.k)).map(e=>{const c=curSt(r[e.k],e.k);return `<option value="${esc(e.k)}">${esc(e.name)} · ${esc(e.shift||'')}${c?' · on '+esc(c):''}</option>`}).join('');
@@ -1228,6 +1228,9 @@ async function aAssign(k,st,at){const d=$('#fDay').value||today,r=(fStn&&fStn.r)
     g.push([st,at,'']);ch[k]=g}
   await aSave(d,ch)}
 async function aSave(d,ch){for(const [k,g] of Object.entries(ch)){const clean=g.filter(x=>!(x[1]&&x[2]&&x[1]>=x[2]));await setStn(d,k,clean.length?{seg:clean}:null)}}
+$('#aHist').addEventListener('click',async e=>{const b=e.target.closest('button.arm');if(!b)return;const tr=b.closest('tr'),k=tr.dataset.k,i=+tr.dataset.i,d=$('#fDay').value||today,nm=(EMP[k]||{}).name||k;
+  if(!confirm('Remove '+nm+' from station '+aSt+'?'))return;const g=segOf(((fStn&&fStn.r)||{})[k]);g.splice(i,1);
+  try{await setStn(d,k,g.length?{seg:g}:null);$('#aDlg').close();show(nm+' removed from station '+aSt,true)}catch(err){show('Could not save: '+err.message)}});
 let aAtSet=false;$('#aAt').addEventListener('input',()=>aAtSet=true);
 $('#aWho').addEventListener('change',()=>{const k=$('#aWho').value;if(k&&!aAtSet)$('#aAt').value=effF(k,'')});
 $('#aNowB').onclick=()=>{$('#aAt').value=nowHM();aAtSet=true};
