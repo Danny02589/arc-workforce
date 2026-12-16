@@ -1214,7 +1214,7 @@ function aOpen(st){aSt=String(st);const d=$('#fDay').value||today,r=(fStn&&fStn.
   $('#aFix').disabled=!hist.length||!canWrite;
   const off=new Set(Object.entries((dayDocFor(d)||{}).r||{}).filter(([,v])=>OFFS.includes(v.s)).map(([k])=>k));
   $('#aWho').innerHTML='<option value="">Pick a scanner…</option>'+active().filter(e=>!off.has(e.k)).map(e=>{const c=curSt(r[e.k],e.k);return `<option value="${esc(e.k)}">${esc(e.name)} · ${esc(e.shift||'')}${c?' · on '+esc(c):''}</option>`}).join('');
-  $('#aAt').value='';$('#aClear').disabled=!on||!canWrite;$('#aGo').disabled=!canWrite;$('#aDlg').showModal()}
+  aAtSet=false;$('#aAt').value=$('#fShift').value=='2nd'?'14:30':'06:00';$('#aClear').disabled=!on||!canWrite;$('#aGo').disabled=!canWrite;$('#aDlg').showModal()}
 const dayDocFor=d=>d==($('#dDate')&&$('#dDate').value)?dayDoc:null;
 async function aAssign(k,st,at){const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},ch={};
 
@@ -1228,8 +1228,10 @@ async function aAssign(k,st,at){const d=$('#fDay').value||today,r=(fStn&&fStn.r)
     g.push([st,at,'']);ch[k]=g}
   await aSave(d,ch)}
 async function aSave(d,ch){for(const [k,g] of Object.entries(ch)){const clean=g.filter(x=>!(x[1]&&x[2]&&x[1]>=x[2]));await setStn(d,k,clean.length?{seg:clean}:null)}}
-$('#aNowB').onclick=()=>{$('#aAt').value=nowHM()};
-$('#aShiftB').onclick=()=>{const k=$('#aWho').value;$('#aAt').value=k?effF(k,''):'06:00'};
+let aAtSet=false;$('#aAt').addEventListener('input',()=>aAtSet=true);
+$('#aWho').addEventListener('change',()=>{const k=$('#aWho').value;if(k&&!aAtSet)$('#aAt').value=effF(k,'')});
+$('#aNowB').onclick=()=>{$('#aAt').value=nowHM();aAtSet=true};
+$('#aShiftB').onclick=()=>{const k=$('#aWho').value;$('#aAt').value=k?effF(k,''):($('#fShift').value=='2nd'?'14:30':'06:00');aAtSet=true};
 $('#aFix').onclick=async ev=>{ev.preventDefault();const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},ch={};
   for(const tr of $('#aHist').querySelectorAll('tr[data-k]')){const k=tr.dataset.k,i=+tr.dataset.i,f=tr.querySelector('.hf').value,t=tr.querySelector('.ht').value;
     if(!f)return show('Every row needs a start time.');if(t&&t<=f)return show((EMP[k]||{}).name+': the time they left has to be after they started.');
@@ -1238,7 +1240,7 @@ $('#aFix').onclick=async ev=>{ev.preventDefault();const d=$('#fDay').value||toda
 $('#aGo').onclick=async ev=>{ev.preventDefault();const k=$('#aWho').value,at=$('#aAt').value;if(!k)return show('Pick who is on station '+aSt+'.');
   if(!at){$('#aAt').focus();return show('What time did '+EMP[k].name+' start on station '+aSt+'?')}
   try{await aAssign(k,aSt,at);$('#aDlg').close();show(EMP[k].name+' on station '+aSt+' from '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
-$('#aClear').onclick=async ev=>{ev.preventDefault();const at=$('#aAt').value||nowHM();if(!confirm('Take everyone off station '+aSt+' at '+hm12(at)+'?'))return;try{await aAssign(null,aSt,at);$('#aDlg').close();show('Station '+aSt+' cleared at '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
+$('#aClear').onclick=async ev=>{ev.preventDefault();const at=aAtSet&&$('#aAt').value||nowHM();if(!confirm('Take everyone off station '+aSt+' at '+hm12(at)+'?'))return;try{await aAssign(null,aSt,at);$('#aDlg').close();show('Station '+aSt+' cleared at '+hm12(at),true)}catch(e){show('Could not save: '+e.message)}};
 // ---------- SAFETY: Monthly Safety Walk Through + Corrective Action Checklist (from the ARC paper form)
 // Walk-throughs are kept in data/walk.json: {k, date, by, loc, a:{"g1":"Y"|"N"|"NA",...}, notes, ca:[[category,item,action,date],...], sig, sigDate}
 let WALK={},WKCUR=null;
