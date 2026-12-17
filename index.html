@@ -231,7 +231,8 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="kpi">KPIs</button>
     <button role="tab" data-v="quality">Quality</button>
     <button role="tab" data-v="floor">Floor map</button>
-    <button role="tab" data-v="ci">Cutting &amp; Inventory</button>
+    <button role="tab" data-v="cut">Cutting</button>
+    <button role="tab" data-v="inv">Inventory</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
   <div class="navh">Coming soon</div>
@@ -424,11 +425,11 @@ tr.off td{opacity:.6}
 
   <section id="v-ci" class="panel hidden">
 <style>
-#v-ci .bars{display:flex;align-items:center;gap:6px}#v-ci .bars i{display:block;height:10px;border-radius:3px;background:var(--g);min-width:1px}#v-ci .bars i.iv{background:#2F6BE8}
+#v-ci .bars{display:flex;align-items:center;gap:6px}#v-ci .bars i{display:block;height:10px;border-radius:3px;background:var(--g);min-width:1px}#v-ci.inv .bars i{background:#2F6BE8}
 #v-ci td.lg{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}#v-ci .gs{color:var(--mute,#6B7785);font-size:12px}
 #v-ci h2{font-size:16px;margin:22px 0 8px}#v-ci select.who{max-width:190px}#v-ci input.ft{width:96px}
 </style>
-    <div class="hd"><h1>Cutting &amp; Inventory<small>Books cut and books inventoried, credited to whoever was on each login</small></h1></div>
+    <div class="hd"><h1 id="cTitle">Cutting<small id="cSubT"></small></h1></div>
     <div class="bar">
       <label>From<input type="date" id="cFrom"></label>
       <label>To<input type="date" id="cTo"></label>
@@ -439,12 +440,11 @@ tr.off td{opacity:.6}
     </div>
     <div id="cSum" class="note" style="margin-bottom:10px"></div>
     <div class="stats" id="cStats"></div>
-    <div class="scroll"><table><thead><tr><th>Employee</th><th>Job</th><th class="n">Days</th><th class="n">Books cut</th><th class="n">Cut / hr</th><th class="n">Cutting errors</th><th class="n">Cut pass %</th><th class="n">Inventoried</th><th class="n">Inventoried / hr</th><th class="n">Hours</th><th>Logins</th></tr></thead><tbody id="cRows"></tbody></table></div>
-    <div id="cHourW"><h2 id="cHourT">By hour</h2><div class="scroll"><table><thead><tr><th>Hour</th><th class="n">Cut</th><th></th><th class="n">Inventoried</th><th></th></tr></thead><tbody id="cHour"></tbody></table></div></div>
+    <div class="scroll"><table><thead id="cHead"></thead><tbody id="cRows"></tbody></table></div>
+    <div id="cHourW"><h2 id="cHourT">By hour</h2><div class="scroll"><table><thead><tr><th>Hour</th><th class="n" id="cHourH">Books</th><th></th></tr></thead><tbody id="cHour"></tbody></table></div></div>
     <h2>Logins on <span id="cLDay"></span></h2>
     <p class="note" style="margin-top:0">Each login is credited to its usual person. If someone worked on another person's login, pick them under "On this day" (add a start time if they only took over part of the day).</p>
-    <div class="scroll"><table><thead><tr><th>Login</th><th class="n">Cut</th><th class="n">Inventoried</th><th>First – last</th><th>Usual person</th><th>On this day</th><th></th></tr></thead><tbody id="cLogins"></tbody></table></div>
-    <p class="note">Hours = first to last book of the day, minus the break (1 hour, or 30 minutes under 4 hours). Cutting errors = books QC marked as a page-cutting problem. Shift goes by the time of the cut or inventory (before 2:30 PM = 1st). Books cut or inventoried show up after AI Scanning syncs, usually within the hour; a sync that comes in late is picked up by the next update.</p>
+    <div class="scroll"><table><thead><tr><th>Login</th><th class="n">Books</th><th>First – last</th><th>Usual person</th><th>On this day</th><th></th></tr></thead><tbody id="cLogins"></tbody></table></div>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -725,10 +725,10 @@ const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?'
 
 // ---------- tabs
 const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+v));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='ci')ciLoad()};
+const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','ci','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1262,10 +1262,10 @@ $('#qRows').addEventListener('change',async e=>{const n=e.target.closest('input.
 $('#qDay').value=today;$('#qDay').addEventListener('change',qLoad);['qShift','qProj','qQ'].forEach(i=>$('#'+i).addEventListener('input',renderQuality));
 $('#qXls').onclick=async()=>{await loadXLSX();const aoa=[['Pallet','Box','ARC barcode','Project','Station','Scanner','Scanned','Error','Remark','QC by','Rescanned','Not an error']].concat(qList().map(r=>[r[4],r[5],r[3],QPN[r[0]]||r[0],r[1],qWho(r[1],r[2]),qMin(r[2]),r[6],r[7],r[8],RSC[r[3]]?'Yes':'',NQC[r[3]]?('Yes'+(NQC[r[3]].why?': '+NQC[r[3]].why:'')):'']));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'QC errors');save('QC errors '+($('#qDay').value||today)+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
-// ---------- CUTTING & INVENTORY (data/ci/<date>.json from the hourly pull; logins mapped to people)
+// ---------- CUTTING and INVENTORY pages (data/ci/<date>.json from the hourly pull; logins mapped to people)
 // data/ci/<date>: {cut:[[project, barcode, login, minute, cutting error]], inv:[[project, barcode, login, minute]]}, minute after midnight Central (past 1440 after midnight)
 // logins: data/logins.json {LOGIN:{k:LOGIN, emp}} = usual person; stn/<date>.u = {LOGIN:[[emp, "HH:MM" from or "", "HH:MM" to or ""]]} = someone else on it that day
-let LGN={},lgnUnsub=null,CID={},CISTN={},cRun=0,CIV=null;
+let LGN={},lgnUnsub=null,CID={},CISTN={},cRun=0,CIV=null,CIM='cut';
 const ciGuessC={};
 function ciGuess(L){if(L in ciGuessC)return ciGuessC[L];const s=L.replace(/^[A-Z]{1,2}\./,'').toLowerCase().replace(/[^a-z]/g,''),hit=new Set();
   for(const e of Object.values(EMP)){const n=e.name.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);if(n.length<2)continue;
@@ -1276,49 +1276,46 @@ function ciUsual(L){const x=LGN[L];return x&&x.emp&&EMP[x.emp]?{k:x.emp,g:false}
 function ciWho(d,L,m){const segs=((CISTN[d]||{}).u||{})[L];let best=null;
   if(segs)for(const [k,f,t] of segs){const a=ciMin(f)??0,b=ciMin(t)??1e9;if(m>=a&&m<b&&EMP[k]&&(!best||a>=best.a))best={k,a}}
   if(best)return best.k;const u=ciUsual(L);return u?u.k:null}
-async function ciLoad(){if(!db)return;let from=$('#cFrom').value,to=$('#cTo').value;if(!from||!to||from>to)return show('Pick a valid date range.');
+async function ciLoad(){if(!db)return;const cut=CIM=='cut';$('#v-ci').classList.toggle('inv',!cut);
+  $('#cTitle').firstChild.textContent=cut?'Cutting':'Inventory';$('#cSubT').textContent=cut?'Books cut, credited to whoever was on each login':'Books inventoried, credited to whoever was on each login';
+  let from=$('#cFrom').value,to=$('#cTo').value;if(!from||!to||from>to)return show('Pick a valid date range.');
   const days=[];for(let d=from;d<=to&&days.length<93;d=addDays(d,1))days.push(d);
   const run=++cRun;$('#cSum').textContent='Loading…';
   if(!lgnUnsub)lgnUnsub=db.collection('lgn').onSnapshot(q=>{LGN=Object.fromEntries(q.docs.map(d=>[d.id,d.data()]));if(CIV)ciRender()},()=>{});
   try{const stn=await db.collection('stn').where('date','>=',from).where('date','<=',to).get();
     for(let i=0;i<days.length;i+=6)await Promise.all(days.slice(i,i+6).map(async d=>{const c=CID[d];if(!c||Date.now()-c.at>(d==today?60e3:600e3)){const s=await db.doc('ci/'+d).get();CID[d]={at:Date.now(),v:s.exists?s.data():null}}}));
     if(run!=cRun)return;CISTN={};stn.docs.forEach(s=>{const v=s.data();CISTN[v.date]=v});CIV={from,to,days};ciRender()}
-  catch(e){if(run==cRun){$('#cSum').textContent='';show('Could not load cutting & inventory: '+e.message)}}}
-function ciCalc(){const {days}=CIV,sh=$('#cShift').value,pj=$('#cProj').value,P={},H={},LD={};
+  catch(e){if(run==cRun){$('#cSum').textContent='';show('Could not load: '+e.message)}}}
+function ciCalc(){const {days}=CIV,sh=$('#cShift').value,pj=$('#cProj').value,P={},H={},LD={},key=CIM=='cut'?'cut':'inv';
   const inSh=m=>!sh||(sh=='1st'?m<870:m>=870);
   for(const d of days){const v=(CID[d]||{}).v;if(!v)continue;
-    const add=(kind,r)=>{const [p,,L,m,err]=r;if(pj&&p!=pj||!inSh(m))return;const k=ciWho(d,L,m)||('?'+L),o=P[k]||(P[k]={k,days:{},c:0,ce:0,i:0,lg:new Set()});
-      const dd=o.days[d]||(o.days[d]={}),j=dd[kind]||(dd[kind]={f:m,l:m});j.f=Math.min(j.f,m);j.l=Math.max(j.l,m);o.lg.add(L);
-      if(kind=='c'){o.c++;if(err)o.ce++}else o.i++;
-      if(d==CIV.to){const h=Math.floor(m/60),x=H[h]||(H[h]={c:0,i:0});x[kind]++;const l=LD[L]||(LD[L]={c:0,i:0,f:m,l:m});l[kind]++;l.f=Math.min(l.f,m);l.l=Math.max(l.l,m)}};
-    (v.cut||[]).forEach(r=>add('c',r));(v.inv||[]).forEach(r=>add('i',r))}
-  const wk=sp=>Math.max(sp-(sp>=240?60:sp>=120?30:0),0);
-  for(const o of Object.values(P)){let mins=0,mc=0,mi=0;for(const dd of Object.values(o.days)){const a=[dd.c,dd.i].filter(Boolean);mins+=wk(Math.max(...a.map(x=>x.l))-Math.min(...a.map(x=>x.f)));if(dd.c)mc+=wk(dd.c.l-dd.c.f);if(dd.i)mi+=wk(dd.i.l-dd.i.f)}
-    o.h=mins/60;o.hc=mc/60;o.hi=mi/60;o.nd=Object.keys(o.days).length;
-    o.name=o.k[0]=='?'?o.k.slice(1)+' (no one assigned)':nm(o.k);o.job=o.c&&o.i?'Cutting, inventory':o.c?'Cutting':'Inventory'}
+    for(const [p,,L,m,err] of v[key]||[]){if(pj&&p!=pj||!inSh(m))continue;const k=ciWho(d,L,m)||('?'+L),o=P[k]||(P[k]={k,days:{},n:0,e:0,lg:new Set()});
+      const dd=o.days[d]||(o.days[d]={f:m,l:m});dd.f=Math.min(dd.f,m);dd.l=Math.max(dd.l,m);o.lg.add(L);o.n++;if(err)o.e++;
+      if(d==CIV.to){const h=Math.floor(m/60);H[h]=(H[h]||0)+1;const l=LD[L]||(LD[L]={n:0,f:m,l:m});l.n++;l.f=Math.min(l.f,m);l.l=Math.max(l.l,m)}}}
+  for(const o of Object.values(P)){let mins=0;for(const {f,l} of Object.values(o.days)){const sp=l-f;mins+=Math.max(sp-(sp>=240?60:sp>=120?30:0),0)}
+    o.h=mins/60;o.nd=Object.keys(o.days).length;o.name=o.k[0]=='?'?o.k.slice(1)+' (no one assigned)':nm(o.k)}
   return {P,H,LD}}
 const ciF=(v,d=1)=>v==null||!isFinite(v)?'—':v.toFixed(d);
-function ciRender(){if(!CIV)return;const {P,H,LD}=ciCalc(),q=$('#cQ').value.trim().toLowerCase(),{days,to}=CIV;
-  const rows=Object.values(P).filter(o=>!q||o.name.toLowerCase().includes(q)||[...o.lg].some(l=>l.toLowerCase().includes(q))).sort((a,b)=>(b.c+b.i)-(a.c+a.i));
-  const T=rows.reduce((t,o)=>(t.c+=o.c,t.ce+=o.ce,t.i+=o.i,t.hc+=o.hc,t.hi+=o.hi,t),{c:0,ce:0,i:0,hc:0,hi:0});
-  const withData=days.filter(d=>(CID[d]||{}).v);
-  $('#cSum').textContent=(days.length>1?fmtD(days[0])+' to '+fmtD(days[days.length-1]):fmtD(days[0]))+' · '+withData.length+' day'+(withData.length==1?'':'s')+' with cutting or inventory · '+rows.length+' people'+($('#cShift').value?' · '+$('#cShift').value+' shift':'');
-  $('#cStats').innerHTML=[[T.c.toLocaleString(),'Books cut'],[ciF(T.hc?T.c/T.hc:null),'Cut per hour, per person'],[T.ce,'Cutting errors'],[T.c?(100-100*T.ce/T.c).toFixed(1)+'%':'—','Cut pass %'],[T.i.toLocaleString(),'Books inventoried'],[ciF(T.hi?T.i/T.hi:null),'Inventoried per hour, per person']].map(([b,s])=>`<div><b>${esc(b)}</b><span>${s}</span></div>`).join('');
-  $('#cRows').innerHTML=rows.map(o=>`<tr><td><b>${esc(o.name)}</b></td><td>${o.job}</td><td class="n">${o.nd}</td><td class="n">${o.c||''}</td><td class="n">${o.c?ciF(o.hc?o.c/o.hc:null):''}</td><td class="n">${o.c?o.ce:''}</td><td class="n">${o.c?(100-100*o.ce/o.c).toFixed(1)+'%':''}</td><td class="n">${o.i||''}</td><td class="n">${o.i?ciF(o.hi?o.i/o.hi:null):''}</td><td class="n">${ciF(o.h)}</td><td class="lg">${esc([...o.lg].join(', '))}</td></tr>`).join('')||'<tr><td colspan="11" class="dim">No books cut or inventoried in these days yet.</td></tr>';
-  // by hour (the To day)
-  const hs=Object.keys(H).map(Number).sort((a,b)=>a-b),mx=Math.max(1,...Object.values(H).flatMap(x=>[x.c,x.i]));
-  $('#cHourT').textContent='By hour, '+fmtD(to);$('#cHourW').classList.toggle('hidden',!hs.length);
-  $('#cHour').innerHTML=hs.map(h=>`<tr><td>${fmtMin((h%24)*60)}</td><td class="n">${H[h].c||''}</td><td style="width:30%"><div class="bars"><i style="width:${100*H[h].c/mx}%"></i></div></td><td class="n">${H[h].i||''}</td><td style="width:30%"><div class="bars"><i class="iv" style="width:${100*H[h].i/mx}%"></i></div></td></tr>`).join('');
-  // logins on the To day
+function ciRender(){if(!CIV)return;const cut=CIM=='cut',{P,H,LD}=ciCalc(),q=$('#cQ').value.trim().toLowerCase(),{days,to}=CIV;
+  const rows=Object.values(P).filter(o=>!q||o.name.toLowerCase().includes(q)||[...o.lg].some(l=>l.toLowerCase().includes(q))).sort((a,b)=>b.n-a.n);
+  const T=rows.reduce((t,o)=>(t.n+=o.n,t.e+=o.e,t.h+=o.h,t),{n:0,e:0,h:0}),word=cut?'cut':'inventoried';
+  $('#cSum').textContent=(days.length>1?fmtD(days[0])+' to '+fmtD(days[days.length-1]):fmtD(days[0]))+' · '+rows.length+' people'+($('#cShift').value?' · '+$('#cShift').value+' shift':'');
+  $('#cStats').innerHTML=(cut?[[T.n.toLocaleString(),'Books cut'],[ciF(T.h?T.n/T.h:null),'Cut per hour, per person'],[T.e,'Cutting errors'],[T.n?(100-100*T.e/T.n).toFixed(1)+'%':'—','Cut pass %'],[rows.length,'People']]
+    :[[T.n.toLocaleString(),'Books inventoried'],[ciF(T.h?T.n/T.h:null),'Inventoried per hour, per person'],[rows.length,'People']]).map(([b,s])=>`<div><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+  $('#cHead').innerHTML='<tr><th>Employee</th><th class="n">Days</th><th class="n">Books '+word+'</th><th class="n">'+(cut?'Cut':'Inventoried')+' / hr</th>'+(cut?'<th class="n">Cutting errors</th><th class="n">Cut pass %</th>':'')+'<th class="n">Hours</th><th>Logins</th></tr>';
+  $('#cRows').innerHTML=rows.map(o=>`<tr><td><b>${esc(o.name)}</b></td><td class="n">${o.nd}</td><td class="n">${o.n}</td><td class="n">${ciF(o.h?o.n/o.h:null)}</td>${cut?`<td class="n">${o.e}</td><td class="n">${(100-100*o.e/o.n).toFixed(1)}%</td>`:''}<td class="n">${ciF(o.h)}</td><td class="lg">${esc([...o.lg].join(', '))}</td></tr>`).join('')||`<tr><td colspan="${cut?8:6}" class="dim">No books ${word} in these days yet.</td></tr>`;
+  const hs=Object.keys(H).map(Number).sort((a,b)=>a-b),mx=Math.max(1,...Object.values(H));
+  $('#cHourT').textContent='By hour, '+fmtD(to);$('#cHourH').textContent='Books '+word;$('#cHourW').classList.toggle('hidden',!hs.length);
+  $('#cHour').innerHTML=hs.map(h=>`<tr><td>${fmtMin((h%24)*60)}</td><td class="n">${H[h]}</td><td style="width:55%"><div class="bars"><i style="width:${100*H[h]/mx}%"></i></div></td></tr>`).join('');
   $('#cLDay').textContent=fmtD(to);const segsOf=L=>((CISTN[to]||{}).u||{})[L]||[];
-  const Ls=[...new Set([...Object.keys(LD),...Object.keys((CISTN[to]||{}).u||{})])].sort();
+  const Ls=[...new Set([...Object.keys(LD),...Object.keys((CISTN[to]||{}).u||{}).filter(L=>LD[L])])].sort();
   const opts=sel=>'<option value="">—</option>'+active().map(e=>`<option value="${esc(e.k)}"${e.k==sel?' selected':''}>${esc(e.name)}</option>`).join('');
   const dis=canWrite?'':' disabled';
-  $('#cLogins').innerHTML=Ls.map(L=>{const u=ciUsual(L),x=LD[L]||{c:0,i:0},sg=segsOf(L);
-    return `<tr data-l="${esc(L)}"><td class="lg">${esc(L)}</td><td class="n">${x.c||''}</td><td class="n">${x.i||''}</td><td>${x.c||x.i?fmtMin(x.f%1440)+' – '+fmtMin(x.l%1440):''}</td>
+  $('#cLogins').innerHTML=Ls.map(L=>{const u=ciUsual(L),x=LD[L]||{n:0},sg=segsOf(L);
+    return `<tr data-l="${esc(L)}"><td class="lg">${esc(L)}</td><td class="n">${x.n||''}</td><td>${x.n?fmtMin(x.f%1440)+' – '+fmtMin(x.l%1440):''}</td>
       <td><select class="who usual"${dis}>${opts(u&&u.k)}</select>${u&&u.g?' <span class="gs" title="Matched from the login name. Pick the person to confirm.">guessed</span>':''}</td>
       <td>${sg.length?sg.map(([k,f,t])=>esc(nm(k))+(f?' from '+hm12(f):'')+(t?' to '+hm12(t):'')).join(', ')+` <button class="btn sm cclr" type="button"${dis}>Back to usual</button><br>`:''}<select class="who day"${dis}><option value="">${sg.length?'Someone else…':'Usual person'}</option>${active().map(e=>`<option value="${esc(e.k)}">${esc(e.name)}</option>`).join('')}</select> <input type="time" class="ft" title="From (leave empty for the whole day)"${dis}></td>
-      <td><button class="btn sm cset" type="button"${dis}>Save</button></td></tr>`}).join('')||'<tr><td colspan="7" class="dim">No logins cut or inventoried on this day.</td></tr>'}
+      <td><button class="btn sm cset" type="button"${dis}>Save</button></td></tr>`}).join('')||`<tr><td colspan="6" class="dim">No books ${word} on this day yet.</td></tr>`}
 $('#cLogins').addEventListener('change',async e=>{const s=e.target.closest('select.usual');if(!s)return;const L=s.closest('tr').dataset.l;
   try{if(s.value){await db.doc('lgn/'+L).set({k:L,emp:s.value});LGN[L]={k:L,emp:s.value}}else{await db.doc('lgn/'+L).delete();delete LGN[L]}ciRender();show(L+(s.value?' is usually '+nm(s.value):' has no usual person'),true)}catch(er){show('Could not save: '+er.message)}});
 $('#cLogins').addEventListener('click',async e=>{const b=e.target.closest('button.cset,button.cclr');if(!b)return;const tr=b.closest('tr'),L=tr.dataset.l,d=CIV.to,ref=db.doc('stn/'+d);
@@ -1332,9 +1329,10 @@ $('#cLogins').addEventListener('click',async e=>{const b=e.target.closest('butto
     const v=CISTN[d]||(CISTN[d]={date:d,r:{}});v.u=v.u||{};if(segs)v.u[L]=segs;else delete v.u[L];ciRender();show(L+' on '+fmtD(d)+': '+(segs?segs.map(([k,f])=>nm(k)+(f?' from '+hm12(f):'')).join(', '):'back to the usual person'),true)}
   catch(er){show('Could not save: '+er.message)}});
 $('#cFrom').value=today;$('#cTo').value=today;['cFrom','cTo'].forEach(i=>$('#'+i).addEventListener('change',ciLoad));['cShift','cProj','cQ'].forEach(i=>$('#'+i).addEventListener('input',ciRender));
-$('#cXls').onclick=async()=>{if(!CIV)return;await loadXLSX();const {P}=ciCalc();const rows=Object.values(P).sort((a,b)=>a.name.localeCompare(b.name));
-  const aoa=[['Employee','Job','Days','Books cut','Cut / hr','Cutting errors','Cut pass %','Inventoried','Inventoried / hr','Hours','Logins']].concat(rows.map(o=>[o.name,o.job,o.nd,o.c,o.c&&o.hc?+(o.c/o.hc).toFixed(1):'',o.ce,o.c?+(100-100*o.ce/o.c).toFixed(1):'',o.i,o.i&&o.hi?+(o.i/o.hi).toFixed(1):'',+o.h.toFixed(2),[...o.lg].join(', ')]));
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Cutting & inventory');save('Cutting and inventory '+CIV.from+(CIV.to!=CIV.from?' to '+CIV.to:'')+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+$('#cXls').onclick=async()=>{if(!CIV)return;await loadXLSX();const cut=CIM=='cut',{P}=ciCalc();const rows=Object.values(P).sort((a,b)=>a.name.localeCompare(b.name));
+  const aoa=[cut?['Employee','Days','Books cut','Cut / hr','Cutting errors','Cut pass %','Hours','Logins']:['Employee','Days','Books inventoried','Inventoried / hr','Hours','Logins']]
+    .concat(rows.map(o=>[o.name,o.nd,o.n,o.h?+(o.n/o.h).toFixed(1):'',...(cut?[o.e,+(100-100*o.e/o.n).toFixed(1)]:[]),+o.h.toFixed(2),[...o.lg].join(', ')]));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),cut?'Cutting':'Inventory');save((cut?'Cutting ':'Inventory ')+CIV.from+(CIV.to!=CIV.from?' to '+CIV.to:'')+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 // ---------- FLOOR MAP (where every scanner sits; layout in data/floor.json, from Scan_Floor_Layout.xlsx)
 // layout: [station, row, column] on an 18-column grid (spreadsheet columns A-R); each scanner is 2 rows tall
 const FLR_DEFAULT=[[577,2,3],[576,2,5],[575,2,7],[572,2,9],[569,2,11],[563,2,13],[562,2,15],
@@ -1660,7 +1658,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','ci','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>
