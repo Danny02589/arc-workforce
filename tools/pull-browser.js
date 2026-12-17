@@ -21,12 +21,19 @@ window._pstat='running';window._gz='';
  if(!rejH.size)throw new Error('Hubble QC Rejection Report came back empty (session expired?)');
  const rejE=repMap(toObjs(await mq(60,1583,1535,{location_id:['TXCA']})));
  const rows=[],seen=new Set(),cnt={},byIsbn={},qcList=[];
+ // Cutting and inventory (indexing) by login: every book cut or inventoried since the day before `from` (late syncs land in
+ // the next day's pull, since syncing updates ModifyDate). [c|i, project, barcode, login, UTC time, cutting error 0/1]
+ const evFrom=new Date(Date.parse(from+'T00:00:00Z')-864e5).toISOString().slice(0,10),ev=[],evSeen=new Set();
  // Central Scan Trace: Hubble 46/1720/1700, Press 51/1242/1250, Egret 60/1555/1562
  for(const [P,dash,dc,card,rej] of [['H',46,1720,1700,rejH],['P',51,1242,1250,null],['E',60,1555,1562,rejE]]){
   const objs=toObjs(await mq(dash,dc,card,{location_id:['TXCA'],operation_date:from+'~'+toUtc}));
   if(objs.length&&!('Scan Time' in objs[0]))throw new Error(P+' trace has no Scan Time column (session expired?)');
   cnt[P]=0;
   for(const r of objs){const st=r['Scan Station']||'',t=r['Scan Time']||'',bc=r['Arc Barcode ID']||'';
+   if(bc){const cu=(r['Cut User']||'').trim().toUpperCase(),ct=r['Cut Date Time']||'',iu=(r['User Name']||'').trim().toUpperCase(),it=r['Current Date Time']||'';
+    const cerr=/cut/i.test(r['Qc Book Status']||'')||!!(rej&&rej.has(bc)&&/cut/i.test(rej.get(bc).QC_BOOK_STATUS||''));
+    if(cu&&ct>=evFrom&&!evSeen.has('c'+P+bc)){evSeen.add('c'+P+bc);ev.push(['c',P,bc,cu,ct.slice(0,16),cerr?1:0])}
+    if(iu&&it>=evFrom&&!evSeen.has('i'+P+bc)){evSeen.add('i'+P+bc);ev.push(['i',P,bc,iu,it.slice(0,16),0])}}
    if(!/TXCA/i.test(st)||!t||!bc||t.slice(0,10)<from||seen.has(P+bc))continue;seen.add(P+bc);
    const qc=r['Qc Book Status']||'';
    // Press: from the trace status. Hubble/Egret: only once it is on that project's Rejection Report (or Image Quality in the trace).
@@ -42,9 +49,9 @@ window._pstat='running';window._gz='';
   if(ii>=0&&pi>=0){const pm={};let p=nl+1;while(p<man.length){let e=man.indexOf('\n',p);if(e<0)e=man.length;const line=man.slice(p,e);p=e+1;const f=line.indexOf('"')>=0?splitLine(line):line.split(',');if(byIsbn[f[ii]]){const v=parseFloat(f[pi]);if(!isNaN(v))(pm[f[ii]]=pm[f[ii]]||[]).push(v)}}
    for(const k in pm){const a=pm[k].sort((x,y)=>x-y);const med=a[Math.floor((a.length-1)/2)];for(const i of byIsbn[k]){rows[i][5]=med;priced++}}}}
  const base=Math.floor(Date.parse(from+'T00:00:00Z')/60000);
- const txt=from+'\n'+rows.map(r=>[r[0],r[1],Math.floor(Date.parse(r[2]+':00Z')/60000)-base,r[3],r[4],r[5]||''].join(',')).join('\n')+'\n#QC\n'+JSON.stringify(qcList);
+ const txt=from+'\n'+rows.map(r=>[r[0],r[1],Math.floor(Date.parse(r[2]+':00Z')/60000)-base,r[3],r[4],r[5]||''].join(',')).join('\n')+'\n#QC\n'+JSON.stringify(qcList)+'\n#CI\n'+JSON.stringify(ev);
  const gz=await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
  let b='';const u=new Uint8Array(gz);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));window._gz=btoa(b);
- window._pstat='done rows '+rows.length+' '+JSON.stringify(cnt)+' priced '+priced+' rejH '+rejH.size+' rejE '+rejE.size+' b64 '+window._gz.length;
+ window._pstat='done rows '+rows.length+' '+JSON.stringify(cnt)+' cut/inv '+ev.length+' priced '+priced+' rejH '+rejH.size+' rejE '+rejE.size+' b64 '+window._gz.length;
 }catch(e){window._pstat='err '+e}})();
 'started';

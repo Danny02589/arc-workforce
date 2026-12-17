@@ -57,4 +57,30 @@ for (const d of dates) {
     `${Object.keys(res.r).length} people credited, ${Object.keys(stn).length ? '' : 'NO STATION BOARD, '}unassigned ${un.reduce((a, [, o]) => a + o.n, 0)}` +
     (un.length ? ' [' + un.map(([s, o]) => `station ${s}: ${o.n} books ${o.fs}-${o.ls}`).join('; ') + ']' : ''));
 }
+// Cutting and inventory (pull-browser.js "#CI"): [c|i, project, barcode, login, UTC time, cutting error].
+// Saved per work day (4 AM to 4 AM Central) as data/ci/<date>.json: {cut:[[P, barcode, login, minute, err]], inv:[[P, barcode, login, minute]]}
+// with minute = minutes after midnight Central of that day (past 1440 after midnight). Merged with what is already there,
+// since a pull also catches the previous day's late syncs. The app maps logins to people (Cutting & Inventory page).
+const CI_START = '2026-12-17';   // cutting & inventory tracking starts here (earlier days are not loaded)
+if (t.ci && t.ci.length) {
+  const byDay = {};
+  for (const [k, p, bc, login, utc, err] of t.ci) {
+    const u = new Date(utc + ':00Z'), w = new Date(u.getTime() - 4 * 3600e3);
+    const wd = w.getFullYear() + '-' + String(w.getMonth() + 1).padStart(2, '0') + '-' + String(w.getDate()).padStart(2, '0');
+    if (wd > today || wd < CI_START) continue;
+    const m = (u.getDate() != w.getDate() ? 1440 : 0) + u.getHours() * 60 + u.getMinutes();
+    const o = byDay[wd] || (byDay[wd] = { cut: {}, inv: {} });
+    if (k == 'c') o.cut[p + bc] = [p, bc, login, m, err ? 1 : 0]; else o.inv[p + bc] = [p, bc, login, m];
+  }
+  for (const [d, o] of Object.entries(byDay).sort()) {
+    const f = 'data/ci/' + d + '.json', old = rd(f)[d] || {};
+    const cut = {}, inv = {};
+    for (const r of old.cut || []) cut[r[0] + r[1]] = r; for (const r of old.inv || []) inv[r[0] + r[1]] = r;
+    const n0 = Object.keys(cut).length + Object.keys(inv).length;
+    Object.assign(cut, o.cut); Object.assign(inv, o.inv);
+    const C = Object.values(cut).sort((a, b) => a[3] - b[3]), I = Object.values(inv).sort((a, b) => a[3] - b[3]);
+    wr(f, { [d]: { date: d, cut: C, inv: I, pulled: new Date().toISOString() } });
+    out.push(`${d}: cut ${C.length} (${C.filter(r => r[4]).length} cutting errors), inventoried ${I.length}${n0 ? ', ' + (C.length + I.length - n0) + ' new since last pull' : ''}`);
+  }
+}
 console.log(out.join('\n') + (skipped ? `\n(${skipped} rows without a TXCA station or scan time were skipped)` : ''));
