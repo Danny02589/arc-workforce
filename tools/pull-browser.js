@@ -20,12 +20,14 @@ window._pstat='running';window._gz='';
  const rejH=repMap(toObjs(await mq(46,1110,1096,{location_id:['TXCA']})));
  if(!rejH.size)throw new Error('Hubble QC Rejection Report came back empty (session expired?)');
  const rejE=repMap(toObjs(await mq(60,1583,1535,{location_id:['TXCA']})));
+ const rejA=repMap(toObjs(await mq(48,1173,1183,{location_id:['TXCA']})));
  const rows=[],seen=new Set(),cnt={},byIsbn={},qcList=[];
  // Cutting and inventory (indexing) by login: every book cut or inventoried since the day before `from` (late syncs land in
  // the next day's pull, since syncing updates ModifyDate). [c|i, project, barcode, login, UTC time, cutting error 0/1]
  const evFrom=new Date(Date.parse(from+'T00:00:00Z')-864e5).toISOString().slice(0,10),ev=[],evSeen=new Set();
  // Central Scan Trace: Hubble 46/1720/1700, Press 51/1242/1250, Egret 60/1555/1562
- for(const [P,dash,dc,card,rej] of [['H',46,1720,1700,rejH],['P',51,1242,1250,null],['E',60,1555,1562,rejE]]){
+ // Alpha (dashboard 48, trace 1133/1191) is only used for cutting and inventory here, not for scanning numbers.
+ for(const [P,dash,dc,card,rej] of [['H',46,1720,1700,rejH],['P',51,1242,1250,null],['E',60,1555,1562,rejE],['A',48,1133,1191,rejA]]){
   const objs=toObjs(await mq(dash,dc,card,{location_id:['TXCA'],operation_date:from+'~'+toUtc}));
   if(objs.length&&!('Scan Time' in objs[0]))throw new Error(P+' trace has no Scan Time column (session expired?)');
   cnt[P]=0;
@@ -34,7 +36,7 @@ window._pstat='running';window._gz='';
     const cerr=/cut/i.test(r['Qc Book Status']||'')||!!(rej&&rej.has(bc)&&/cut/i.test(rej.get(bc).QC_BOOK_STATUS||''));
     if(cu&&ct>=evFrom&&!evSeen.has('c'+P+bc)){evSeen.add('c'+P+bc);ev.push(['c',P,bc,cu,ct.slice(0,16),cerr?1:0])}
     if(iu&&it>=evFrom&&!evSeen.has('i'+P+bc)){evSeen.add('i'+P+bc);ev.push(['i',P,bc,iu,it.slice(0,16),0])}}
-   if(!/TXCA/i.test(st)||!t||!bc||t.slice(0,10)<from||seen.has(P+bc))continue;seen.add(P+bc);
+   if(P=='A'||!/TXCA/i.test(st)||!t||!bc||t.slice(0,10)<from||seen.has(P+bc))continue;seen.add(P+bc);
    const qc=r['Qc Book Status']||'';
    // Press: from the trace status. Hubble/Egret: only once it is on that project's Rejection Report (or Image Quality in the trace).
    const fail=(/image\s*quality/i.test(qc)&&scannerErr(qc))||(P=='P'&&scannerErr(qc))||(rej&&rej.has(bc)&&scannerErr(rej.get(bc).QC_BOOK_STATUS))||(movedRS(r)&&scannerErr(qc));
