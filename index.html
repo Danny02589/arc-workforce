@@ -443,8 +443,7 @@ tr.off td{opacity:.6}
     <div class="scroll"><table><thead id="cHead"></thead><tbody id="cRows"></tbody></table></div>
     <div id="cHourW"><h2 id="cHourT">By hour</h2><div class="scroll"><table><thead><tr><th>Hour</th><th class="n" id="cHourH">Books</th><th></th></tr></thead><tbody id="cHour"></tbody></table></div></div>
     <h2>Logins on <span id="cLDay"></span></h2>
-    <p class="note" style="margin-top:0">Each login is credited to its usual person. If someone worked on another person's login, pick them under "On this day" (add a start time if they only took over part of the day).</p>
-    <div class="scroll"><table><thead><tr><th>Login</th><th class="n">Books</th><th>First – last</th><th>Usual person</th><th>On this day</th><th></th></tr></thead><tbody id="cLogins"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Login</th><th class="n">Books</th><th>First – last</th><th id="cWhoH">Cutter</th><th>On this day</th><th></th></tr></thead><tbody id="cLogins"></tbody></table></div>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -1307,14 +1306,14 @@ function ciRender(){if(!CIV)return;const cut=CIM=='cut',{P,H,LD}=ciCalc(),q=$('#
   const hs=Object.keys(H).map(Number).sort((a,b)=>a-b),mx=Math.max(1,...Object.values(H));
   $('#cHourT').textContent='By hour, '+fmtD(to);$('#cHourH').textContent='Books '+word;$('#cHourW').classList.toggle('hidden',!hs.length);
   $('#cHour').innerHTML=hs.map(h=>`<tr><td>${fmtMin((h%24)*60)}</td><td class="n">${H[h]}</td><td style="width:55%"><div class="bars"><i style="width:${100*H[h]/mx}%"></i></div></td></tr>`).join('');
-  $('#cLDay').textContent=fmtD(to);const segsOf=L=>((CISTN[to]||{}).u||{})[L]||[];
+  $('#cLDay').textContent=fmtD(to);$('#cWhoH').textContent=cut?'Cutter':'Indexer';const segsOf=L=>((CISTN[to]||{}).u||{})[L]||[];
   const Ls=[...new Set([...Object.keys(LD),...Object.keys((CISTN[to]||{}).u||{}).filter(L=>LD[L])])].sort();
   const opts=sel=>'<option value="">—</option>'+active().map(e=>`<option value="${esc(e.k)}"${e.k==sel?' selected':''}>${esc(e.name)}</option>`).join('');
   const dis=canWrite?'':' disabled';
   $('#cLogins').innerHTML=Ls.map(L=>{const u=ciUsual(L),x=LD[L]||{n:0},sg=segsOf(L);
     return `<tr data-l="${esc(L)}"><td class="lg">${esc(L)}</td><td class="n">${x.n||''}</td><td>${x.n?fmtMin(x.f%1440)+' – '+fmtMin(x.l%1440):''}</td>
       <td><select class="who usual"${dis}>${opts(u&&u.k)}</select>${u&&u.g?' <span class="gs" title="Matched from the login name. Pick the person to confirm.">guessed</span>':''}</td>
-      <td>${sg.length?sg.map(([k,f,t])=>esc(nm(k))+(f?' from '+hm12(f):'')+(t?' to '+hm12(t):'')).join(', ')+` <button class="btn sm cclr" type="button"${dis}>Back to usual</button><br>`:''}<select class="who day"${dis}><option value="">${sg.length?'Someone else…':'Usual person'}</option>${active().map(e=>`<option value="${esc(e.k)}">${esc(e.name)}</option>`).join('')}</select> <input type="time" class="ft" title="From (leave empty for the whole day)"${dis}></td>
+      <td>${sg.length?sg.map(([k,f,t])=>esc(nm(k))+(f?' from '+hm12(f):'')+(t?' to '+hm12(t):'')).join(', ')+` <button class="btn sm cclr" type="button"${dis}>Undo</button><br>`:''}<select class="who day"${dis}><option value="">${sg.length?'Someone else…':'No change'}</option>${active().map(e=>`<option value="${esc(e.k)}">${esc(e.name)}</option>`).join('')}</select> <input type="time" class="ft" title="From (leave empty for the whole day)"${dis}></td>
       <td><button class="btn sm cset" type="button"${dis}>Save</button></td></tr>`}).join('')||`<tr><td colspan="6" class="dim">No books ${word} on this day yet.</td></tr>`}
 $('#cLogins').addEventListener('change',async e=>{const s=e.target.closest('select.usual');if(!s)return;const L=s.closest('tr').dataset.l;
   try{if(s.value){await db.doc('lgn/'+L).set({k:L,emp:s.value});LGN[L]={k:L,emp:s.value}}else{await db.doc('lgn/'+L).delete();delete LGN[L]}ciRender();show(L+(s.value?' is usually '+nm(s.value):' has no usual person'),true)}catch(er){show('Could not save: '+er.message)}});
