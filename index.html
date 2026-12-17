@@ -1312,7 +1312,7 @@ function ciRender(){if(!CIV)return;const cut=CIM=='cut',{P,H,LD}=ciCalc(),q=$('#
   const dis=canWrite?'':' disabled';
   $('#cLogins').innerHTML=Ls.map(L=>{const u=ciUsual(L),x=LD[L]||{n:0},sg=segsOf(L);
     return `<tr data-l="${esc(L)}"><td class="lg">${esc(L)}</td><td class="n">${x.n||''}</td><td>${x.n?fmtMin(x.f%1440)+' – '+fmtMin(x.l%1440):''}</td>
-      <td><select class="who usual"${dis}>${opts(u&&u.k)}</select>${u&&u.g?' <span class="gs" title="Matched from the login name. Pick the person to confirm.">guessed</span>':''}</td>
+      <td><select class="who usual"${dis}>${opts(u&&u.k)}</select></td>
       <td>${sg.length?sg.map(([k,f,t])=>esc(nm(k))+(f?' from '+hm12(f):'')+(t?' to '+hm12(t):'')).join(', ')+` <button class="btn sm cclr" type="button"${dis}>Undo</button><br>`:''}<select class="who day"${dis}><option value="">${sg.length?'Someone else…':'No change'}</option>${active().map(e=>`<option value="${esc(e.k)}">${esc(e.name)}</option>`).join('')}</select> <input type="time" class="ft" title="From (leave empty for the whole day)"${dis}></td>
       <td><button class="btn sm cset" type="button"${dis}>Save</button></td></tr>`}).join('')||`<tr><td colspan="6" class="dim">No books ${word} on this day yet.</td></tr>`}
 $('#cLogins').addEventListener('change',async e=>{const s=e.target.closest('select.usual');if(!s)return;const L=s.closest('tr').dataset.l;
