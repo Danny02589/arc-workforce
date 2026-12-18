@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='swk'?'data/walk.json':col=='nqc'?'data/notqc.json':col=='lgn'?'data/logins.json':col=='trc'?'data/trc/'+id+'.json':col=='ci'?'data/ci/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='swk'?'data/walk.json':col=='nqc'?'data/notqc.json':col=='lgn'?'data/logins.json':col=='pln'?'data/plan.json':col=='prg'?'data/prog.json':col=='trc'?'data/trc/'+id+'.json':col=='ci'?'data/ci/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -84,7 +84,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr'||col=='swk'||col=='nqc'||col=='lgn')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr'||col=='swk'||col=='nqc'||col=='lgn'||col=='pln'||col=='prg')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -235,6 +235,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="floor">Floor map</button>
     <button role="tab" data-v="cut">Cutting</button>
     <button role="tab" data-v="inv">Inventory</button>
+    <button role="tab" data-v="plan">Planner</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
   <div class="navh">Coming soon</div>
@@ -446,6 +447,39 @@ tr.off td{opacity:.6}
     <div id="cHourW"><h2 id="cHourT">By hour</h2><div class="scroll"><table><thead><tr><th>Hour</th><th class="n" id="cHourH">Books</th><th></th></tr></thead><tbody id="cHour"></tbody></table></div></div>
     <h2>Logins on <span id="cLDay"></span></h2>
     <div class="scroll"><table><thead><tr><th>Login</th><th class="n">Books</th><th>First – last</th><th id="cWhoH">Cutter</th></tr></thead><tbody id="cLogins"></tbody></table></div>
+  </section>
+
+  <section id="v-plan" class="panel hidden">
+<style>
+#v-plan .pl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;margin:6px 0 14px}
+#v-plan .pl-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mute,#6B7785)}
+#v-plan .pl-grid input,#v-plan td input{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line,#d5dbe3);border-radius:8px;background:var(--card,#fff);color:inherit}
+#v-plan td input{width:110px}#v-plan td input.d{width:140px}#v-plan td{white-space:nowrap}
+#v-plan h2{font-size:16px;margin:22px 0 8px}
+#v-plan .ok{color:#1f8a4c;font-weight:700}#v-plan .bad{color:#c0392b;font-weight:700}#v-plan .warn{color:#b7791f;font-weight:700}
+#v-plan .tips li{margin:4px 0}#v-plan .pj{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#v-plan svg text{font:11px system-ui,sans-serif;fill:var(--mute,#6B7785)}
+</style>
+    <div class="hd"><h1>Production planner<small>What it takes to finish the inventory on hand by your date, from our own scanning averages</small></h1></div>
+    <div class="pl-grid">
+      <label>Finish by<input type="date" id="plDue"></label>
+      <label>Days off (holidays)<input id="plOff" placeholder="e.g. 12/24, 12/25"></label>
+      <label>Shifts per day<input type="number" id="plShifts" min="1" max="3" step="1"></label>
+      <label>Scanners on 1st shift<input type="number" id="plS1" min="0" step="1"></label>
+      <label>Scanners on 2nd shift<input type="number" id="plS2" min="0" step="1"></label>
+      <label>Scanning hours per scanner per shift<input type="number" id="plHrs" min="1" max="12" step="0.25"></label>
+      <label>Averages from the last<input type="number" id="plWin" min="3" max="30" step="1" title="work days"></label>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Project</th><th>Plan it</th><th class="n">Books left</th><th>As of</th><th class="n">Pages per book</th><th class="n">Books / hr per scanner</th><th class="n">QC error %</th></tr></thead><tbody id="plIn"></tbody></table></div>
+    <p class="note" id="plSrc"></p>
+    <div class="stats" id="plStats" style="margin-top:14px"></div>
+    <div id="plVerdict" style="margin:6px 0 4px;font-size:15px"></div>
+    <h2>By project</h2>
+    <div class="scroll"><table><thead><tr><th>Project</th><th class="n">Books left</th><th class="n">Pages left</th><th class="n">Need / day</th><th class="n">Need / shift</th><th class="n">Pages / day</th><th class="n">Scanners needed / shift</th><th class="n">Suggested / shift</th><th class="n">Scanning it now</th><th class="n">Done / day (last 5 days)</th><th>Finish at that pace</th><th>Finish with suggested</th></tr></thead><tbody id="plRows"></tbody></table></div>
+    <h2>Books scanned per day vs. what's needed</h2>
+    <div id="plChart"></div>
+    <h2>Suggestions</h2>
+    <ul class="tips" id="plTips"></ul>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -726,10 +760,10 @@ const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?'
 
 // ---------- tabs
 const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}};
+const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}if(v=='plan')plLoad()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1339,6 +1373,118 @@ $('#cXls').onclick=async()=>{if(!CIV)return;await loadXLSX();const cut=CIM=='cut
   const aoa=[cut?['Employee','Days','Books cut','Cut / hr','Cutting errors','Cut pass %','Hours','Logins']:['Employee','Days','Books inventoried','Inventoried / hr','Hours','Logins']]
     .concat(rows.map(o=>[o.name,o.nd,o.n,o.h?+(o.n/o.h).toFixed(1):'',...(cut?[o.e,+(100-100*o.e/o.n).toFixed(1)]:[]),+o.h.toFixed(2),[...o.lg].join(', ')]));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),cut?'Cutting':'Inventory');save((cut?'Cutting ':'Inventory ')+CIV.from+(CIV.to!=CIV.from?' to '+CIV.to:'')+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+// ---------- PRODUCTION PLANNER: books left per project vs. work days left, from our own scanning averages
+// data/plan.json (one doc "cur"): {due, off:[dates], shifts, s1, s2, hrs, win, p:{A:{on, left, asof, ppb, rate},...}}; empty = use the average
+// data/prog.json: AI Scanning totals per day from the hourly update {date:{p:{A:[received, cut, scanned, uploaded, images]}}}
+const PLP=['A','H','P','E'],PLN={A:'Alpha',H:'Hubble',P:'Press',E:'Egret'},PLC={A:'#9b7bea',H:'#4f8fe8',P:'#e86a92',E:'#d4a514'},PLF={A:'ab',H:'hb',P:'pb',E:'eb'};
+let PL=null,PLK=null,plT=null,plRun=0;
+const plDef=()=>({due:'',off:[],shifts:2,s1:'',s2:'',hrs:'',win:10,p:Object.fromEntries(PLP.map(k=>[k,{on:true,left:'',asof:'',ppb:'',rate:''}]))});
+const plNum=v=>v===''||v==null||isNaN(+v)?null:+v;
+const isWork=(d,off)=>{const w=new Date(d+'T12:00:00').getDay();return w>0&&w<6&&!off.includes(d)};
+const plOffParse=s=>String(s||'').split(/[,;\s]+/).map(t=>{t=t.trim();if(!t)return null;let m=t.match(/^(\d{4})-(\d\d)-(\d\d)$/);if(m)return t;m=t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);if(!m)return null;const y=m[3]?(m[3].length==2?'20'+m[3]:m[3]):today.slice(0,4);return y+'-'+String(m[1]).padStart(2,'0')+'-'+String(m[2]).padStart(2,'0')}).filter(Boolean);
+async function plLoad(){if(!db)return;const run=++plRun;
+  try{const s=await db.doc('pln/cur').get();PL=Object.assign(plDef(),s.exists?s.data():{});for(const k of PLP)PL.p[k]=Object.assign(plDef().p[k],(PL.p||{})[k]||{});
+    // our averages: the last N work days with scanning (production + the books themselves)
+    const from=addDays(today,-60),prods=(await prodRange(from,addDays(today,-1))).filter(p=>p&&p.r&&Object.keys(p.r).length).sort((a,b)=>a.date<b.date?-1:1);
+    const win=Math.max(3,Math.min(30,+PL.win||10)),use=prods.slice(-win);
+    const trcs=(await Promise.all(use.map(p=>db.doc('trc/'+p.date).get().catch(()=>null)))).map(s=>s&&s.exists?s.data():null).filter(Boolean);
+    const todayT=await db.doc('trc/'+today).get().catch(()=>null);
+    const prog=await db.collection('prg').get().catch(()=>({docs:[]}));
+    const asofDays=[...new Set(PLP.map(k=>PL.p[k].asof).filter(Boolean))];const minAsof=asofDays.sort()[0];
+    const since=minAsof&&minAsof<today?(await prodRange(minAsof,today)).sort((a,b)=>a.date<b.date?-1:1):[];
+    const sinceT=minAsof&&minAsof<today?await Promise.all(since.map(p=>p.date).concat(today).filter((d,i,a)=>a.indexOf(d)==i).map(d=>db.doc('trc/'+d).get().then(s=>s.exists?s.data():null).catch(()=>null))):[];
+    if(run!=plRun)return;
+    const K={days:use.length,from:use.length?use[0].date:null,to:use.length?use[use.length-1].date:null,b:{},h:{},pg:{},pb:{},f:{},sc:{'1st':0,'2nd':0},hrs:0,hn:0,daily:[]};
+    for(const k of PLP){K.b[k]=0;K.h[k]=0;K.pg[k]=0;K.pb[k]=0;K.f[k]=0}
+    for(const p of use){const cnt={'1st':0,'2nd':0},day={date:p.date};
+      for(const [ek,v] of Object.entries(p.r)){const tot=PLP.reduce((a,k)=>a+(v[PLF[k]]||0),0);if(!tot)continue;const h=(v.m||0)/60;
+        for(const k of PLP){const n=v[PLF[k]]||0;if(!n)continue;K.b[k]+=n;K.h[k]+=h*n/tot;day[k]=(day[k]||0)+n}
+        if(h>0){K.hrs+=h;K.hn++}const sh=(EMP[ek]||{}).shift=='2nd'?'2nd':'1st';cnt[sh]++}
+      K.sc['1st']+=cnt['1st'];K.sc['2nd']+=cnt['2nd'];K.daily.push(day)}
+    for(const t of trcs)for(const r of t.rows||[]){const k=r[0];if(!PLP.includes(k))continue;K.pg[k]+=r[3]||0;K.pb[k]++;if(r[4])K.f[k]++}
+    // scanning it now: stations by project over the last hour (today)
+    const now={},nm0=new Date(),nowM=nm0.getHours()*60+nm0.getMinutes()+(nm0.getHours()<4?1440:0),lastSt={};
+    const tr=todayT&&todayT.exists?todayT.data():null;if(tr)for(const r of tr.rows||[])if(r[2]>=nowM-60)lastSt[r[1]]=r[0];
+    for(const k of Object.values(lastSt))now[k]=(now[k]||0)+1;
+    // books scanned since each project's "as of" date (so books left counts down by itself)
+    const done={};for(const t of sinceT.filter(Boolean))for(const r of t.rows||[]){const k=r[0];if(!PLP.includes(k)||!PL.p[k].asof||t.date<PL.p[k].asof)continue;done[k]=(done[k]||0)+1}
+    const pg=prog.docs.map(d=>d.data()).sort((a,b)=>a.date<b.date?-1:1).pop();
+    const todayDone={};if(tr)for(const r of tr.rows||[])if(PLP.includes(r[0]))todayDone[r[0]]=(todayDone[r[0]]||0)+1;
+    PLK={K,now,done,pg,todayDone,hasNow:Object.keys(lastSt).length>0};plFill();plRender()}
+  catch(e){if(run==plRun)show('Could not load the planner: '+e.message)}}
+function plAvg(){const {K,pg}=PLK,A={};
+  // pages a scanner gets through per hour, all projects together: fills in a project we have no history for (books/hr = that / its pages per book)
+  const allPg=PLP.reduce((a,k)=>a+K.pg[k],0),allPb=PLP.reduce((a,k)=>a+K.pb[k],0),allB=PLP.reduce((a,k)=>a+K.b[k],0),allH=PLP.reduce((a,k)=>a+K.h[k],0);
+  const pph=allPb&&allH?(allPg/allPb)*allB/allH:null;
+  for(const k of PLP){const aiPpb=pg&&pg.p&&pg.p[k]&&pg.p[k][3]?pg.p[k][4]/pg.p[k][3]:null,ppb=K.pb[k]>=30?K.pg[k]/K.pb[k]:aiPpb;
+    A[k]={rate:K.h[k]>=2?K.b[k]/K.h[k]:(pph&&ppb?pph/ppb:null),ppb,fail:K.pb[k]?K.f[k]/K.pb[k]:0,perDay:(()=>{const L=K.daily.slice(-5);return L.length?L.reduce((a,d)=>a+(d[k]||0),0)/L.length:0})(),est:!(K.h[k]>=2)}}
+  A.s1=K.days?K.sc['1st']/K.days:null;A.s2=K.days?K.sc['2nd']/K.days:null;A.hrs=K.hn?K.hrs/K.hn:null;return A}
+function plFill(){const A=plAvg(),f=(id,v,ph)=>{const el=$(id);if(document.activeElement!==el)el.value=v??'';el.placeholder=ph??''};
+  f('#plDue',PL.due);f('#plOff',(PL.off||[]).map(d=>+d.slice(5,7)+'/'+ +d.slice(8)).join(', '),'e.g. 12/24, 12/25');f('#plShifts',PL.shifts);
+  f('#plS1',PL.s1,A.s1!=null?'avg '+A.s1.toFixed(1):'');f('#plS2',PL.s2,A.s2!=null?'avg '+A.s2.toFixed(1):'');f('#plHrs',PL.hrs,A.hrs!=null?'avg '+A.hrs.toFixed(2):'');f('#plWin',PL.win);
+  const pg=PLK.pg,dis=canWrite?'':' disabled';
+  $('#plIn').innerHTML=PLP.map(k=>{const p=PL.p[k],a=A[k],ai=pg&&pg.p&&pg.p[k]?Math.max(0,pg.p[k][0]-pg.p[k][2]):null;
+    return `<tr data-k="${k}"><td><span class="pj" style="background:${PLC[k]}"></span><b>${PLN[k]}</b></td><td><input type="checkbox" class="on"${p.on?' checked':''}${dis} style="width:auto"></td>
+    <td class="n"><input type="number" class="left" min="0" value="${esc(p.left)}" placeholder="${ai!=null?ai.toLocaleString():''}" title="Empty = AI Scanning's count (received minus scanned)"${dis}></td>
+    <td><input type="date" class="asof d" value="${esc(p.asof)}"${dis} title="Date the books-left count was taken; books scanned since then come off it"></td>
+    <td class="n"><input type="number" class="ppb" min="1" value="${esc(p.ppb)}" placeholder="${a.ppb?'avg '+Math.round(a.ppb):''}"${dis}></td>
+    <td class="n"><input type="number" class="rate" min="0.5" step="0.1" value="${esc(p.rate)}" placeholder="${a.rate?(a.est?'est ':'avg ')+a.rate.toFixed(1):''}" title="${a.est?'No scanning history for this project yet: estimated from our pages per scanner-hour':''}"${dis}></td>
+    <td class="n">${a.ppb?(100*a.fail).toFixed(1)+'%':'—'}</td></tr>`}).join('');
+  const K=PLK.K;$('#plSrc').textContent=(K.days?`Averages from ${K.days} work days (${fmtD(K.from)} – ${fmtD(K.to)}). `:'No scanning history yet. ')+'Leave a box empty to use the number shown in grey. '+(pg?`Books left in grey = AI Scanning's received minus scanned at TXCA (updated ${new Date(pg.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}). `:'')+'Enter your own count and its date to override it; books scanned since that date come off automatically.'}
+function plCalc(){const A=plAvg(),{K,now,done,pg,todayDone}=PLK,off=PL.off||[];
+  const shifts=Math.max(1,Math.min(3,+PL.shifts||2)),hrs=plNum(PL.hrs)??A.hrs??7,S1=plNum(PL.s1)??Math.round(A.s1||0),S2=shifts>=2?(plNum(PL.s2)??Math.round(A.s2||0)):0;
+  const due=PL.due||'';let days=0;
+  if(due&&due>=today){for(let d=today;d<=due;d=addDays(d,1))if(isWork(d,off))days++;
+    // today counts only for the part of the work day that's left (6 AM to 2 AM for two shifts)
+    if(isWork(today,off)){const n=new Date(),m=n.getHours()*60+n.getMinutes()+(n.getHours()<4?1440:0),a=360,b=shifts>=2?1560:870;days-=Math.min(1,Math.max(0,(m-a)/(b-a)))}}
+  const P=PLP.map(k=>{const p=PL.p[k],a=A[k];const ai=pg&&pg.p&&pg.p[k]?Math.max(0,pg.p[k][0]-pg.p[k][2]):null;
+    const manual=plNum(p.left);const left=manual!=null?Math.max(0,manual-(p.asof?(done[k]||0):0)):(ai??0);
+    const ppb=plNum(p.ppb)??a.ppb??300,rate=plNum(p.rate)??a.rate??10,work=left*(1+(a.fail||0));
+    const perDay=days>0?work/days:null,shH=perDay!=null?perDay/(rate*hrs*shifts):null;
+    return {k,on:!!p.on,left,ppb,rate,work,src:manual!=null?'you':ai!=null?'AI Scanning':'—',perDay,need:shH,pace:a.perDay,now:now[k]||0,today:todayDone[k]||0}}).filter(x=>x.on);
+  const S=Math.round((S1+(shifts>=2?S2:0))/shifts);   // average scanners per shift
+  // suggested split of the scanners on hand: by the scanner-hours each project needs (largest remainder)
+  const tot=P.reduce((a,x)=>a+x.work/x.rate,0);let given=0;
+  for(const x of P){x.raw=tot?S*(x.work/x.rate)/tot:0;x.alloc=Math.floor(x.raw);given+=x.alloc}
+  for(const x of P.slice().sort((a,b)=>(b.raw-b.alloc)-(a.raw-a.alloc)))if(given<S&&x.work>0){x.alloc++;given++}
+  for(const x of P){x.capDay=x.alloc*x.rate*hrs*shifts;x.finishPlan=x.work<=0?today:x.capDay>0?plAddWork(x.work/x.capDay,off):null;x.finishPace=x.work<=0?today:x.pace>0?plAddWork(x.work/x.pace,off):null}
+  const needSc=P.reduce((a,x)=>a+(x.need||0),0),capDay=P.reduce((a,x)=>a+x.capDay,0),work=P.reduce((a,x)=>a+x.work,0),left=P.reduce((a,x)=>a+x.left,0);
+  const finish=capDay>0?plAddWork(work/capDay,off):null,paceDay=P.reduce((a,x)=>a+x.pace,0);
+  return {P,days,shifts,hrs,S1,S2,S,needSc,capDay,work,left,finish,paceDay,finishPace:paceDay>0?plAddWork(work/paceDay,off):null,due}}
+function plAddWork(n,off){let d=today,left=n;let g=0;while(left>0&&g++<1000){if(isWork(d,off))left-=1;if(left>0)d=addDays(d,1)}return d}
+function plRender(){if(!PL||!PLK)return;const C=plCalc(),f=n=>n==null||!isFinite(n)?'—':Math.round(n).toLocaleString(),f1=n=>n==null||!isFinite(n)?'—':n.toFixed(1);
+  const late=d=>C.due&&d&&d>C.due;
+  $('#plStats').innerHTML=[[f(C.left),'Books left'],[C.due?f1(C.days):'—','Work days left'+(C.due?' (to '+fmtD(C.due)+')':'')],[C.days>0?f(C.work/C.days):'—','Books needed per day'],[f(C.capDay),'Books per day with your scanners'],[f1(C.needSc),'Scanners needed per shift'],[C.S,'Scanners per shift on hand'],[C.finish?fmtD(C.finish):'—','Done by, with your scanners']].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  const short=Math.ceil(C.needSc-C.S-1e-9);
+  $('#plVerdict').innerHTML=!C.due?'Pick a finish date to see what it takes.':C.days<=0?'<span class="bad">The finish date has passed.</span>':
+    short>0?`<span class="bad">Short by about ${short} scanner${short==1?'':'s'} per shift</span> to finish by ${fmtD(C.due)} at our averages, or about ${f((C.work/C.days-C.capDay)/C.shifts)} more books per shift. At this staffing it's done ${C.finish?fmtD(C.finish):'—'}.`:
+    `<span class="ok">On track:</span> ${C.S} scanners per shift finish by ${C.finish?fmtD(C.finish):'—'}, with about ${f1(C.S-C.needSc)} scanner${C.S-C.needSc>=1.5?'s':''} per shift to spare.`+(C.finishPace&&late(C.finishPace)?` <span class="warn">But at the pace of the last ${PLK.K.days} days (${f(C.paceDay)} books a day) it would be ${fmtD(C.finishPace)}.</span>`:'');
+  $('#plRows').innerHTML=C.P.map(x=>`<tr><td><span class="pj" style="background:${PLC[x.k]}"></span><b>${PLN[x.k]}</b></td><td class="n" title="from ${x.src}">${f(x.left)}</td><td class="n">${f(x.left*x.ppb)}</td><td class="n">${x.perDay!=null?f(x.perDay):'—'}</td><td class="n">${x.perDay!=null?f(x.perDay/C.shifts):'—'}</td><td class="n">${x.perDay!=null?f(x.perDay*x.ppb):'—'}</td>
+    <td class="n">${f1(x.need)}</td><td class="n"><b>${x.alloc}</b></td><td class="n">${PLK.hasNow?x.now:'—'}</td><td class="n">${f(x.pace)}</td>
+    <td class="${late(x.finishPace)?'bad':'ok'}">${x.finishPace?fmtD(x.finishPace):'—'}</td><td class="${late(x.finishPlan)?'bad':'ok'}">${x.finishPlan?fmtD(x.finishPlan):'—'}</td></tr>`).join('');
+  // chart: books per day by project (last days) against what's needed per day now
+  const D=PLK.K.daily,need=C.days>0?C.work/C.days:null,W=760,H=220,pad=34,bw=D.length?Math.min(46,(W-pad-10)/D.length-6):0;
+  const mx=Math.max(1,need||0,...D.map(d=>PLP.reduce((a,k)=>a+(d[k]||0),0)))*1.1,y=v=>H-22-(H-40)*v/mx;
+  let g='';D.forEach((d,i)=>{let base=0;const x=pad+8+i*(bw+6);for(const k of PLP){const v=d[k]||0;if(!v)continue;g+=`<rect x="${x}" y="${y(base+v)}" width="${bw}" height="${y(base)-y(base+v)}" fill="${PLC[k]}" rx="2"><title>${PLN[k]} ${v}</title></rect>`;base+=v}
+    g+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${+d.date.slice(5,7)}/${+d.date.slice(8)}</text><text x="${x+bw/2}" y="${y(base)-4}" text-anchor="middle">${base}</text>`});
+  if(need)g+=`<line x1="${pad}" x2="${W-4}" y1="${y(need)}" y2="${y(need)}" stroke="#c0392b" stroke-width="2" stroke-dasharray="6 4"/><text x="${W-6}" y="${y(need)-6}" text-anchor="end" style="fill:#c0392b">needed ${f(need)}/day</text>`;
+  $('#plChart').innerHTML=D.length?`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto">${g}</svg><div class="note">${PLP.map(k=>`<span class="pj" style="background:${PLC[k]}"></span>${PLN[k]}`).join(' &nbsp; ')}</div>`:'<p class="note">No scanning history yet.</p>';
+  // suggestions
+  const T=[];if(C.due&&C.days>0){
+    if(short>0){T.push(`Add about ${short} scanner${short==1?'':'s'} per shift, or ${f(Math.ceil((C.work/C.days-C.capDay)/(C.S?C.capDay/C.S/C.hrs/C.shifts:10)))} overtime scanner-hours a day, to finish by ${fmtD(C.due)}.`);
+      if(C.shifts<2)T.push('A second shift would double the scanner-hours per day.')}
+    if(PLK.hasNow)for(const x of C.P){const d=x.alloc-x.now;if(Math.abs(d)>=2)T.push(`${PLN[x.k]}: ${x.now} scanning it now, ${x.alloc} suggested. ${d>0?'Move '+d+' more onto it':'You could move '+(-d)+' off it'}.`)}
+    for(const x of C.P)if(x.finishPace&&late(x.finishPace)&&x.work>0)T.push(`${PLN[x.k]} is behind: ${f(x.pace)} books a day lately vs ${f(x.perDay)} needed.`);
+    const hrsAvg=plAvg().hrs;if(hrsAvg&&hrsAvg<C.hrs-0.25)T.push(`Scanners average ${hrsAvg.toFixed(1)} scanning hours a shift, but the plan uses ${C.hrs}. Use the average, or cut idle time at the stations.`);
+    const qc=C.P.filter(x=>plAvg()[x.k].fail>=0.015);for(const x of qc)T.push(`${PLN[x.k]}: ${(100*plAvg()[x.k].fail).toFixed(1)}% of books come back as QC errors and get rescanned; that's ${f(x.left*plAvg()[x.k].fail)} extra books in the plan.`)}
+  if(!T.length&&C.due)T.push('Nothing to change: the scanners on hand cover the plan.');
+  $('#plTips').innerHTML=T.map(t=>`<li>${esc(t)}</li>`).join('')||'<li class="dim">Pick a finish date.</li>'}
+function plSave(){if(!canWrite)return;clearTimeout(plT);plT=setTimeout(async()=>{try{const s=await db.doc('pln/cur').get();const o=JSON.parse(JSON.stringify(PL));s.exists?await db.doc('pln/cur').set(o):await db.doc('pln/cur').set(o)}catch(e){show('Could not save the plan: '+e.message)}},800)}
+$('#v-plan').addEventListener('input',e=>{if(!PL)return;const t=e.target,tr=t.closest('tr[data-k]');
+  if(tr){const p=PL.p[tr.dataset.k];const c=t.className.split(' ')[0];if(c=='on')p.on=t.checked;else p[c]=t.value;if(c=='left'&&t.value&&!p.asof){p.asof=today;tr.querySelector('input.asof').value=today}}
+  else{const id=t.id;if(id=='plDue')PL.due=t.value;else if(id=='plOff')PL.off=plOffParse(t.value);else if(id=='plShifts')PL.shifts=t.value;else if(id=='plS1')PL.s1=t.value;else if(id=='plS2')PL.s2=t.value;else if(id=='plHrs')PL.hrs=t.value;else if(id=='plWin'){PL.win=t.value;plSave();clearTimeout(plWinT);plWinT=setTimeout(plLoad,700);return}}
+  plRender();plSave()});
+let plWinT=null;
 // ---------- FLOOR MAP (where every scanner sits; layout in data/floor.json, from Scan_Floor_Layout.xlsx)
 // layout: [station, row, column] on an 18-column grid (spreadsheet columns A-R); each scanner is 2 rows tall
 const FLR_DEFAULT=[[577,2,3],[576,2,5],[575,2,7],[572,2,9],[569,2,11],[563,2,13],[562,2,15],
@@ -1620,6 +1766,7 @@ window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
   if(col=='emp'){if(!b)return 'Roster: added '+(a&&a.name);if(!a)return 'Roster: removed '+b.name;
     const f=Object.keys({...b,...a}).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>k+' '+(b[k]??'—')+' → '+(a[k]??'—'));return 'Roster: '+a.name+(f.length?' · '+f.join(', '):'')}
   if(col=='usr'){if(!b)return 'Users: added '+a.name+' ('+ROLE[a.role]+')';const f=[];if(a.role!==b.role)f.push('role '+ROLE[b.role]+' → '+ROLE[a.role]);if(a.pin!==b.pin)f.push('PIN changed');if(a.active!==b.active)f.push(a.active===false?'turned off':'turned on');return 'Users: '+a.name+(f.length?' · '+f.join(', '):'')}
+  if(col=='pln')return 'Planner settings';
   if(col=='lgn'){const r=a||b;return 'Logins: '+r.k+(a?' is usually '+nm(a.emp):' has no usual person')}
   if(col=='flr')return 'Floor map: layout updated ('+((a||{}).s||[]).length+' scanners)';
   if(col=='nqc'){const r=a||b;return 'Quality: '+r.k+(a?' flagged as not an error':' counted as an error again')}
@@ -1664,7 +1811,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>

@@ -45,13 +45,15 @@ window._pstat='running';window._gz='';
    if(fail){const j=(rej&&rej.get(bc))||{};qcList.push([P,st.replace(/^TXCA-?/i,''),t.slice(0,16),bc,r['Pallet Number']||j.PALLET_NUMBER||'',r['Box Number']||j.BOX_NUMBER||'',j.QC_BOOK_STATUS||qc,j.REMARKS||r['Remarks']||'',j.QC_USER||r['Qc User']||''])}
    if(P=='H'&&r['Isbn Number'])(byIsbn[r['Isbn Number']]=byIsbn[r['Isbn Number']]||[]).push(rows.length-1)}
   window._pstat='traces '+JSON.stringify(cnt)}
+ // Location wise Progress (TXCA totals since the start): received, cut, scanned, uploaded, images. For the Planner.
+ const prog={};for(const [P,dash,dc,card] of [['A',48,1139,1148],['H',46,1090,1093],['P',51,1271,1245],['E',60,1561,1551]]){try{const r=toObjs(await mq(dash,dc,card,{location_id:['TXCA']})).find(r=>r.LOCATION_ID=='TXCA');if(r)prog[P]=[+r.TOTAL_RECEIVED||0,+r.TOTAL_CUT||0,+r.TOTAL_SCANNED||0,+r.TOTAL_BOOKS_UPLOADED||0,+r.TOTAL_IMAGES_UPLOADED||0]}catch(e){}}
  let priced=0;
  if(window._prices){window._pstat='manifest download '+JSON.stringify(cnt);
   const man=await mq(46,1466,1449,{});const nl=man.indexOf('\n');const mh=splitLine(man.slice(0,nl));const ii=mh.indexOf('Isbn13'),pi=mh.indexOf('Price');
   if(ii>=0&&pi>=0){const pm={};let p=nl+1;while(p<man.length){let e=man.indexOf('\n',p);if(e<0)e=man.length;const line=man.slice(p,e);p=e+1;const f=line.indexOf('"')>=0?splitLine(line):line.split(',');if(byIsbn[f[ii]]){const v=parseFloat(f[pi]);if(!isNaN(v))(pm[f[ii]]=pm[f[ii]]||[]).push(v)}}
    for(const k in pm){const a=pm[k].sort((x,y)=>x-y);const med=a[Math.floor((a.length-1)/2)];for(const i of byIsbn[k]){rows[i][5]=med;priced++}}}}
  const base=Math.floor(Date.parse(from+'T00:00:00Z')/60000);
- const txt=from+'\n'+rows.map(r=>[r[0],r[1],Math.floor(Date.parse(r[2]+':00Z')/60000)-base,r[3],r[4],r[5]||''].join(',')).join('\n')+'\n#QC\n'+JSON.stringify(qcList)+'\n#CI\n'+JSON.stringify(ev);
+ const txt=from+'\n'+rows.map(r=>[r[0],r[1],Math.floor(Date.parse(r[2]+':00Z')/60000)-base,r[3],r[4],r[5]||''].join(',')).join('\n')+'\n#QC\n'+JSON.stringify(qcList)+'\n#CI\n'+JSON.stringify(ev)+'\n#PG\n'+JSON.stringify(prog);
  const gz=await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
  let b='';const u=new Uint8Array(gz);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));window._gz=btoa(b);
  window._pstat='done rows '+rows.length+' '+JSON.stringify(cnt)+' cut/inv '+ev.length+' priced '+priced+' rejH '+rejH.size+' rejE '+rejE.size+' b64 '+window._gz.length;

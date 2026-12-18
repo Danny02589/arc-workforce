@@ -4,8 +4,8 @@
 const fs=require('fs'),zlib=require('zlib');
 const [inp,out]=process.argv.slice(2);
 const txt=zlib.gunzipSync(Buffer.from(fs.readFileSync(inp,'utf8').trim(),'base64')).toString();
-const [main,rest]=txt.split('\n#QC\n');const [qcPart,ciPart]=(rest||'').split('\n#CI\n');const qc=qcPart?JSON.parse(qcPart):[],ci=ciPart?JSON.parse(ciPart):[];
+const [main,rest]=txt.split('\n#QC\n');const [qcPart,ciRest]=(rest||'').split('\n#CI\n');const [ciPart,pgPart]=(ciRest||'').split('\n#PG\n');const qc=qcPart?JSON.parse(qcPart):[],ci=ciPart?JSON.parse(ciPart):[],prog=pgPart?JSON.parse(pgPart):null;
 const [day,...lines]=main.split('\n');const base=Date.parse(day+'T00:00:00Z');const P={P:'Press',H:'Hubble',E:'Egret',A:'Alpha'};
 const rows=lines.filter(Boolean).map(l=>{const [p,st,m,pg,f,pr]=l.split(',');return [P[p]||p,'TXCA-'+st,new Date(base+ +m*60000).toISOString().slice(0,16),+pg||0,'',+f?1:0,+pr||0,'']});
-fs.writeFileSync(out,JSON.stringify({header:['Project','Scan Station','Scan Time','Pages','Qc Book Status','Rejected','Book Price','Arc Barcode ID'],rows,qc,ci}));
+fs.writeFileSync(out,JSON.stringify({header:['Project','Scan Station','Scan Time','Pages','Qc Book Status','Rejected','Book Price','Arc Barcode ID'],rows,qc,ci,prog}));
 console.log(rows.length+' rows from '+day);

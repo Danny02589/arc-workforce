@@ -61,6 +61,9 @@ for (const d of dates) {
 // Saved per work day (4 AM to 4 AM Central) as data/ci/<date>.json: {cut:[[P, barcode, login, minute, err]], inv:[[P, barcode, login, minute]]}
 // with minute = minutes after midnight Central of that day (past 1440 after midnight). Merged with what is already there,
 // since a pull also catches the previous day's late syncs. The app maps logins to people (Cutting & Inventory page).
+// AI Scanning totals for TXCA per project [received, cut, scanned, uploaded, images], kept per day (latest pull wins) for the Planner
+if (t.prog && Object.keys(t.prog).length) { const f = 'data/prog.json', pg = rd(f); pg[today] = { date: today, at: new Date().toISOString(), p: t.prog }; wr(f, pg);
+  out.push('AI Scanning totals: ' + Object.entries(t.prog).map(([p, v]) => p + ' received ' + v[0] + ' scanned ' + v[2]).join(', ')); }
 const CI_START = '2026-12-17';   // cutting & inventory tracking starts here (earlier days are not loaded)
 if (t.ci && t.ci.length) {
   const byDay = {};
