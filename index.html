@@ -467,7 +467,7 @@ tr.off td{opacity:.6}
     <div class="hd"><h1>Production planner<small>Tells you if we'll finish the books on hand by your date, and what to change if we won't</small></h1></div>
     <div class="pl-grid">
       <label>Finish by<input type="date" id="plDue"></label>
-      <label>Days off (holidays)<input id="plOff" placeholder="e.g. 12/24, 12/25"></label>
+      <label>Work days<input type="number" id="plWD" min="0" step="0.5" title="How many work days we have. Empty = count the weekdays until the finish date"></label>
       <label>Shifts per day<input type="number" id="plShifts" min="1" max="3" step="1"></label>
       <label>Scanners on 1st shift<input type="number" id="plS1" min="0" step="1"></label>
       <label>Scanners on 2nd shift<input type="number" id="plS2" min="0" step="1"></label>
@@ -1425,7 +1425,7 @@ function plAvg(){const {K,pg}=PLK,A={};
     A[k]={rate:K.h[k]>=2?K.b[k]/K.h[k]:(pph&&ppb?pph/ppb:null),ppb,fail:K.pb[k]?K.f[k]/K.pb[k]:0,perDay:(()=>{const L=K.daily.slice(-5);return L.length?L.reduce((a,d)=>a+(d[k]||0),0)/L.length:0})(),est:!(K.h[k]>=2)}}
   A.s1=K.days?K.sc['1st']/K.days:null;A.s2=K.days?K.sc['2nd']/K.days:null;A.hrs=K.hn?K.hrs/K.hn:null;return A}
 function plFill(){const A=plAvg(),f=(id,v,ph)=>{const el=$(id);if(document.activeElement!==el)el.value=v??'';el.placeholder=ph??''};
-  f('#plDue',PL.due);f('#plOff',(PL.off||[]).map(d=>+d.slice(5,7)+'/'+ +d.slice(8)).join(', '),'e.g. 12/24, 12/25');f('#plShifts',PL.shifts);
+  f('#plDue',PL.due);f('#plWD',PL.wd??'',(()=>{if(!PL.due||PL.due<today)return '';let n=0;for(let d=today;d<=PL.due;d=addDays(d,1))if(isWork(d,[]))n++;return n+' weekdays'})());f('#plShifts',PL.shifts);
   f('#plS1',PL.s1,A.s1!=null?'avg '+A.s1.toFixed(1):'');f('#plS2',PL.s2,A.s2!=null?'avg '+A.s2.toFixed(1):'');f('#plHrs',PL.hrs,A.hrs!=null?'avg '+A.hrs.toFixed(2):'');f('#plWin',PL.win);
   const pg=PLK.pg,dis=canWrite?'':' disabled';
   $('#plIn').innerHTML=PLP.map(k=>{const p=PL.p[k],a=A[k],ai=pg&&pg.p&&pg.p[k]?Math.max(0,pg.p[k][0]-pg.p[k][2]):null;
@@ -1436,10 +1436,11 @@ function plFill(){const A=plAvg(),f=(id,v,ph)=>{const el=$(id);if(document.activ
     <td class="n"><input type="number" class="rate" min="0.5" step="0.1" value="${esc(p.rate)}" placeholder="${a.rate?(a.est?'est ':'avg ')+a.rate.toFixed(1):''}" title="${a.est?'No scanning history for this project yet: estimated from our pages per scanner-hour':''}"${dis}></td>
     <td class="n">${a.ppb?(100*a.fail).toFixed(1)+'%':'—'}</td></tr>`}).join('');
   const K=PLK.K;$('#plSrc').innerHTML=`<b>Grey numbers</b> are filled in for you: pages per book and books per hour are our averages over the last ${K.days||0} work days${K.days?' ('+fmtD(K.from)+' – '+fmtD(K.to)+')':''}; books left in grey is AI Scanning's count (books received minus scanned here${pg?', as of '+new Date(pg.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}). Type your own number to use it instead. "Books sent back by QC" are rescanned, so the plan adds them as extra work.`}
-function plCalc(){const A=plAvg(),{K,now,done,pg,todayDone}=PLK,off=PL.off||[];
+function plCalc(){const A=plAvg(),{K,now,done,pg,todayDone}=PLK,off=[];
   const shifts=Math.max(1,Math.min(3,+PL.shifts||2)),hrs=plNum(PL.hrs)??A.hrs??7,S1=plNum(PL.s1)??Math.round(A.s1||0),S2=shifts>=2?(plNum(PL.s2)??Math.round(A.s2||0)):0;
-  const due=PL.due||'';let days=0;
-  if(due&&due>=today){for(let d=today;d<=due;d=addDays(d,1))if(isWork(d,off))days++;
+  let due=PL.due||'',days=0;const wd=plNum(PL.wd);
+  if(wd!=null&&wd>0){days=wd;due=plAddWork(Math.ceil(wd),off)}   // work days typed in: plan over that many, ending on the last of them
+  else if(due&&due>=today){for(let d=today;d<=due;d=addDays(d,1))if(isWork(d,off))days++;
     // today counts only for the part of the work day that's left (6 AM to 2 AM for two shifts)
     if(isWork(today,off)){const n=new Date(),m=n.getHours()*60+n.getMinutes()+(n.getHours()<4?1440:0),a=360,b=shifts>=2?1560:870;days-=Math.min(1,Math.max(0,(m-a)/(b-a)))}}
   const P=PLP.map(k=>{const p=PL.p[k],a=A[k];const ai=pg&&pg.p&&pg.p[k]?Math.max(0,pg.p[k][0]-pg.p[k][2]):null;
@@ -1492,7 +1493,7 @@ function plRender(){if(!PL||!PLK)return;const C=plCalc(),f=n=>n==null||!isFinite
 function plSave(){if(!canWrite)return;clearTimeout(plT);plT=setTimeout(async()=>{try{const s=await db.doc('pln/cur').get();const o=JSON.parse(JSON.stringify(PL));s.exists?await db.doc('pln/cur').set(o):await db.doc('pln/cur').set(o)}catch(e){show('Could not save the plan: '+e.message)}},800)}
 $('#v-plan').addEventListener('input',e=>{if(!PL)return;const t=e.target,tr=t.closest('tr[data-k]');
   if(tr){const p=PL.p[tr.dataset.k];const c=t.className.split(' ')[0];if(c=='on')p.on=t.checked;else p[c]=t.value;if(c=='left'&&t.value&&!p.asof){p.asof=today;tr.querySelector('input.asof').value=today}}
-  else{const id=t.id;if(id=='plDue')PL.due=t.value;else if(id=='plOff')PL.off=plOffParse(t.value);else if(id=='plShifts')PL.shifts=t.value;else if(id=='plS1')PL.s1=t.value;else if(id=='plS2')PL.s2=t.value;else if(id=='plHrs')PL.hrs=t.value;else if(id=='plWin'){PL.win=t.value;plSave();clearTimeout(plWinT);plWinT=setTimeout(plLoad,700);return}}
+  else{const id=t.id;if(id=='plDue')PL.due=t.value;else if(id=='plWD')PL.wd=t.value;else if(id=='plShifts')PL.shifts=t.value;else if(id=='plS1')PL.s1=t.value;else if(id=='plS2')PL.s2=t.value;else if(id=='plHrs')PL.hrs=t.value;else if(id=='plWin'){PL.win=t.value;plSave();clearTimeout(plWinT);plWinT=setTimeout(plLoad,700);return}}
   plRender();plSave()});
 let plWinT=null;
 // ---------- FLOOR MAP (where every scanner sits; layout in data/floor.json, from Scan_Floor_Layout.xlsx)
