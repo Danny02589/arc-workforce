@@ -1460,7 +1460,7 @@ function plCalc(){const A=plAvg(),{K,now,done,pg,todayDone}=PLK,off=[];
   return {P,days,shifts,hrs,S1,S2,S,needSc,capDay,work,left,finish,paceDay,finishPace:paceDay>0?plAddWork(work/paceDay,off):null,due}}
 function plAddWork(n,off){let d=today,left=n;let g=0;while(left>0&&g++<1000){if(isWork(d))left-=1;if(left>0)d=addDays(d,1)}return d}
 function plCal(){const el=$('#plCal');if(!PL.due||PL.due<today){el.innerHTML='';return}
-  let h='<div class="note" style="margin:0 0 4px"><b>Days we work</b> until the finish date. Click a day to switch it: weekdays are on, weekends are off until you turn them on.</div><div class="cal">';
+  let h='<div class="cal" title="Click a day to turn it on or off">';
   for(let d=today;d<=PL.due&&h.length<20000;d=addDays(d,1)){const dt=new Date(d+'T12:00:00'),w=dt.getDay(),on=isWork(d);
     h+=`<button type="button" data-d="${d}" class="${on?'on':''}${w==0||w==6?' wk':''}"${canWrite?'':' disabled'}>${dt.toLocaleDateString([],{weekday:'short'})}<br>${dt.getMonth()+1}/${dt.getDate()}</button>`}
   el.innerHTML=h+'</div>'}
