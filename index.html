@@ -1342,7 +1342,7 @@ function ciWho(d,L,m){const segs=((CISTN[d]||{}).u||{})[L];let best=null;
   if(segs)for(const [k,f,t] of segs){const a=ciMin(f)??0,b=ciMin(t)??1e9;if(m>=a&&m<b&&EMP[k]&&(!best||a>=best.a))best={k,a}}
   if(best)return best.k;const u=ciUsual(L);return u?u.k:null}
 async function ciLoad(){if(!db)return;const cut=CIM=='cut';$('#v-ci').classList.toggle('inv',!cut);
-  $('#cTitle').firstChild.textContent=cut?'Cutting':'Inventory';$('#cSubT').textContent=cut?'Books cut, credited to whoever was on each login':'Books inventoried, credited to whoever was on each login';
+  $('#cTitle').firstChild.textContent=cut?'Cutting':'Inventory';
   let from=$('#cFrom').value,to=$('#cTo').value;if(!from||!to||from>to)return show('Pick a valid date range.');
   const days=[];for(let d=from;d<=to&&days.length<93;d=addDays(d,1))days.push(d);
   const run=++cRun;$('#cSum').textContent='Loading…';
