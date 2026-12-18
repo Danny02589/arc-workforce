@@ -77,6 +77,8 @@ button,input,select,textarea{font:inherit;color:inherit}
       async get(){const f=await readFile(fp);return snapDoc(id,f.data[id]??null)},
       set(o){return writeFile(fp,d=>{const b=d[id];d[id]=structuredClone(o);if(st)stamp(b,d[id])},desc('Set'))},
       async update(o){const f=await readFile(fp,true);if(f.data[id]==null)throw err('invalid_argument','Document does not exist');return writeFile(fp,d=>{if(d[id]==null)throw err('invalid_argument','Document does not exist');const b=structuredClone(d[id]);merge(d[id],structuredClone(o));if(st)stamp(b,d[id])},desc('Update'))},
+      // read-modify-write against the file as it is on GitHub right now: fn(current or null) returns the new document, or undefined to change nothing
+      async tx(fn){let skip=false;try{await writeFile(fp,d=>{const b=d[id]??null;const nv=fn(b==null?null:structuredClone(b));if(nv===undefined){skip=true;throw err('aborted','no change')}d[id]=nv;if(st)stamp(b,d[id])},desc('Update'))}catch(e){if(!skip)throw e}return !skip},
       delete(){return writeFile(fp,d=>{delete d[id]},desc('Delete'))},
       onSnapshot(next,error){const l={paths:()=>[fp],fire:async()=>{try{next(await this.get())}catch(e){error&&error(e)}}};l.fire=l.fire.bind(this);listeners.add(l);l.fire();return()=>listeners.delete(l)},
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
@@ -850,18 +852,20 @@ function queueRecalc(date){clearTimeout(recalcT);recalcT=setTimeout(()=>recalc(d
 // Anyone already placed, off today, or whose station is taken is left alone; removing someone afterwards sticks.
 async function autoCarry(){if(!canWrite||!Object.keys(EMP).length)return;const n=new Date(),m=n.getHours()*60+n.getMinutes();if(m<240)return;
   const sh=m>=840?'2nd':'1st',day=ymd(n),ref=db.doc('stn/'+day);
-  try{let sn=await ref.get();const cur=sn.exists?sn.data():null;if(cur&&cur.ac&&cur.ac[sh])return;
+  try{const sn=await ref.get();if(sn.exists&&(sn.data().ac||{})[sh])return;
     const docs=(await db.collection('stn').where('date','>=',addDays(day,-45)).where('date','<',day).get()).docs.map(d=>d.data());
     const onSh=k=>EMP[k]&&EMP[k].shift==sh,prev=docs.filter(d=>Object.keys(d.r||{}).some(onSh)).sort((a,b)=>a.date<b.date?-1:1).pop();
+    if(!prev)return;   // nothing to copy from (or the read came back empty): leave the day alone
     const as=await db.doc('att/'+day).get(),A=(as.exists&&as.data().r)||{};
-    sn=await ref.get();const tr=(sn.exists&&sn.data().r)||{};if(sn.exists&&(sn.data().ac||{})[sh])return;
-    const taken=new Set();for(const [k,v] of Object.entries(tr))if(onSh(k))for(const [st,,t] of segOf(v))if(!t)taken.add(String(st));
-    const add={},names=[];
-    if(prev)for(const [k,v] of Object.entries(prev.r||{})){const e=EMP[k];if(!onSh(k)||!e.active||segOf(tr[k]).length||OFFS.includes((A[k]||{}).s))continue;
-      const g=segOf(v).filter(([,f])=>sh=='2nd'||(f||'06:00')<'14:30'),last=g[g.length-1];if(!last)continue;const st=String(last[0]);
-      if(taken.has(st))continue;taken.add(st);add[k]={seg:[[st,'','']],cf:prev.date};names.push(e.name)}
-    const body={date:day,r:add,ac:{[sh]:prev?prev.date:'-'}};sn.exists?await ref.update(body):await ref.set(body);
-    if(names.length){queueRecalc(day);show(`${sh} shift: ${names.length} people put on the stations they had ${fmtD(prev.date)}. Change anyone who moved on the Floor map.`,true)}}
+    const cand=[];for(const [k,v] of Object.entries(prev.r||{})){const e=EMP[k];if(!onSh(k)||!e.active||OFFS.includes((A[k]||{}).s))continue;
+      const g=segOf(v).filter(([,f])=>sh=='2nd'||(f||'06:00')<'14:30'),last=g[g.length-1];if(last)cand.push([k,String(last[0])])}
+    const names=[];
+    // decided against the day as it is on GitHub at write time, so two PCs (or a stale view) can't wipe or double up the day
+    const did=await ref.tx(cur=>{const doc=cur||{date:day,r:{}};doc.r=doc.r||{};doc.ac=doc.ac||{};if(doc.ac[sh])return undefined;
+      const taken=new Set();for(const [k,v] of Object.entries(doc.r))if(onSh(k))for(const [st,,t] of segOf(v))if(!t)taken.add(String(st));
+      for(const [k,st] of cand){if(segOf(doc.r[k]).length||taken.has(st))continue;taken.add(st);doc.r[k]={seg:[[st,'','']],cf:prev.date};names.push(EMP[k].name)}
+      doc.ac[sh]=prev.date;return doc});
+    if(did&&names.length){queueRecalc(day);show(`${sh} shift: ${names.length} people put on the stations they had ${fmtD(prev.date)}. Change anyone who moved on the Floor map.`,true)}}
   catch(e){console.warn('Default stations:',e)}}
 setInterval(autoCarry,5*60*1000);
 async function recalc(date,quiet){try{const t=await db.doc('trc/'+date).get();if(!t.exists||!(t.data().rows||[]).length)return false;
