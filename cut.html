@@ -62,6 +62,8 @@
       async get(){const f=await readFile(fp);return snapDoc(id,f.data[id]??null)},
       set(o){return writeFile(fp,d=>{const b=d[id];d[id]=structuredClone(o);if(st)stamp(b,d[id])},desc('Set'))},
       async update(o){const f=await readFile(fp,true);if(f.data[id]==null)throw err('invalid_argument','Document does not exist');return writeFile(fp,d=>{if(d[id]==null)throw err('invalid_argument','Document does not exist');const b=structuredClone(d[id]);merge(d[id],structuredClone(o));if(st)stamp(b,d[id])},desc('Update'))},
+      // read-modify-write against the file as it is on GitHub right now: fn(current or null) returns the new document, or undefined to change nothing
+      async tx(fn){let skip=false;try{await writeFile(fp,d=>{const b=d[id]??null;const nv=fn(b==null?null:structuredClone(b));if(nv===undefined){skip=true;throw err('aborted','no change')}d[id]=nv;if(st)stamp(b,d[id])},desc('Update'))}catch(e){if(!skip)throw e}return !skip},
       delete(){return writeFile(fp,d=>{delete d[id]},desc('Delete'))},
       onSnapshot(next,error){const l={paths:()=>[fp],fire:async()=>{try{next(await this.get())}catch(e){error&&error(e)}}};l.fire=l.fire.bind(this);listeners.add(l);l.fire();return()=>listeners.delete(l)},
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
@@ -218,7 +220,7 @@ const gC={};function guess(L){if(L in gC)return gC[L];const s=L.replace(/^[A-Z]{
 const hm=t=>t?+t.slice(0,2)*60+ +t.slice(3,5):null;
 function who(L,m){const segs=((STN.u)||{})[L];let best=null;
   if(segs)for(const [k,f,t] of segs){const a=hm(f)??0,b=hm(t)??1e9;if(m>=a&&m<b&&EMP[k]&&(!best||a>=best.a))best={k,a}}
-  if(best)return best.k;const x=LGN[L];if(x&&x.emp&&EMP[x.emp])return x.emp;return guess(L)}
+  if(best)return best.k;const x=LGN[L];if(x&&x.emp&&EMP[x.emp])return x.emp;return null}
 function sub(){un.forEach(f=>f&&f());CI=null;STN={};
   un=[db.doc('ci/'+day).onSnapshot(s=>{CI=s.exists?s.data():null;msg('');render()},e=>msg('Could not load: '+e.message)),
       db.doc('stn/'+day).onSnapshot(s=>{STN=s.exists?s.data():{};render()},()=>{})];render()}

@@ -1275,7 +1275,8 @@ function ciGuess(L){if(L in ciGuessC)return ciGuessC[L];const s=L.replace(/^[A-Z
     for(const ln of n.slice(1)){for(let j=1;j<=3;j++)if(s==n[0].slice(0,j)+ln)hit.add(e.k);if(n.length>2&&s==n[0][0]+n[1][0]+ln)hit.add(e.k)}}
   const act=[...hit].filter(k=>EMP[k].active);return ciGuessC[L]=(act.length==1?act[0]:hit.size==1?[...hit][0]:null)}
 const ciMin=t=>t?+t.slice(0,2)*60+ +t.slice(3,5):null;
-function ciUsual(L){const x=LGN[L];return x&&x.emp&&EMP[x.emp]?{k:x.emp,g:false}:(()=>{const g=ciGuess(L);return g?{k:g,g:true}:null})()}
+// only logins someone has been picked for are credited to a person (logins get shared, so names aren't guessed)
+function ciUsual(L){const x=LGN[L];return x&&x.emp&&EMP[x.emp]?{k:x.emp,g:false}:null}
 function ciWho(d,L,m){const segs=((CISTN[d]||{}).u||{})[L];let best=null;
   if(segs)for(const [k,f,t] of segs){const a=ciMin(f)??0,b=ciMin(t)??1e9;if(m>=a&&m<b&&EMP[k]&&(!best||a>=best.a))best={k,a}}
   if(best)return best.k;const u=ciUsual(L);return u?u.k:null}
