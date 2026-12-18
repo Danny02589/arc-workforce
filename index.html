@@ -1460,7 +1460,7 @@ function plCalc(){const A=plAvg(),{K,now,done,pg,todayDone}=PLK,off=[];
 function plAddWork(n,off){let d=today,left=n;let g=0;while(left>0&&g++<1000){if(isWork(d,off))left-=1;if(left>0)d=addDays(d,1)}return d}
 function plRender(){if(!PL||!PLK)return;const C=plCalc(),f=n=>n==null||!isFinite(n)?'—':Math.round(n).toLocaleString(),f1=n=>n==null||!isFinite(n)?'—':n.toFixed(1);
   const late=d=>C.due&&d&&d>C.due;
-  $('#plStats').innerHTML=[[f(C.left),'Books left to scan'],[C.due?f1(C.days):'—','Work days left'+(C.due?' (until '+fmtD(C.due)+')':'')],[C.days>0?f(C.work/C.days):'—','Books we need per day'],[f(C.capDay),'Books we can do per day'],[f1(C.needSc),'Scanners needed each shift'],[C.S,'Scanners we have each shift'],[C.finish?fmtD(C.finish):'—','Finish date at this staffing']].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  $('#plStats').innerHTML=[[f(C.left),'Books left to scan'],[C.due?f1(C.days):'—','Work days left'+(C.due?' (until '+fmtD(C.due)+')':'')],[C.days>0?f(C.work/C.days):'—','Books needed per day'],[f(C.capDay),'Books per day at current staffing'],[f1(C.needSc),'Scanners needed per shift'],[C.S,'Scanners per shift now'],[C.finish?fmtD(C.finish):'—','Finish date at this staffing']].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
   const short=Math.ceil(C.needSc-C.S-1e-9);
   const V=$('#plVerdict');V.className='pl-verdict'+(!C.due||C.days<=0?'':short>0?' short':' good');
   V.innerHTML=!C.due?'Pick a <b>finish date</b> in step 1 to see the answer.':C.days<=0?'<span class="bad">The finish date has already passed.</span> Pick a later one.':
