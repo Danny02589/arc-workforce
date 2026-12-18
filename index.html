@@ -465,7 +465,6 @@ tr.off td{opacity:.6}
 #v-plan svg text{font:11px system-ui,sans-serif;fill:var(--mute,#6B7785)}
 </style>
     <div class="hd"><h1>Production planner<small>Tells you if we'll finish the books on hand by your date, and what to change if we won't</small></h1></div>
-    <div class="pl-how"><b>How to use it</b><ol><li>Pick the <b>finish date</b> and any <b>days off</b>.</li><li>Check <b>scanners per shift</b>. Grey numbers are our real averages; type over one to plan with a different number.</li><li>Type the <b>books left</b> for each project and the date you counted them. It counts down by itself as books get scanned.</li><li>Read the answer in <b>step 3</b>: green means we make it, red means we don't and shows what to change.</li></ol></div>
     <h2>1. Your plan</h2>
     <div class="pl-grid">
       <label>Finish by<input type="date" id="plDue"></label>
@@ -479,16 +478,13 @@ tr.off td{opacity:.6}
     <h2>2. Projects</h2>
     <div class="scroll"><table><thead><tr><th>Project</th><th>Include</th><th class="n">Books left</th><th>Counted on</th><th class="n">Pages per book</th><th class="n">Books per hour, per scanner</th><th class="n">Books sent back by QC</th></tr></thead><tbody id="plIn"></tbody></table></div>
     <p class="note" id="plSrc"></p>
-    <h2>3. The answer</h2>
-    <div id="plVerdict" class="pl-verdict"></div>
+    <div id="plVerdict" class="pl-verdict" hidden></div>
     <div class="stats" id="plStats" style="margin-top:12px"></div>
     <h2>By project</h2>
-    <p class="note" style="margin-top:0"><b>Scanners to put on it</b> splits the scanners you have by how much work each project has left. <b>Done by</b> dates in <span class="ok">green</span> make your finish date; <span class="bad">red</span> ones miss it.</p>
     <div class="scroll"><table><thead><tr><th>Project</th><th class="n">Books left</th><th class="n">Pages left</th><th class="n">Books needed per day</th><th class="n">Per shift</th><th class="n">Pages needed per day</th><th class="n">Scanners needed per shift</th><th class="n">Scanners to put on it</th><th class="n">On it right now</th><th class="n">Books per day lately</th><th>Done by, at the recent pace</th><th>Done by, with the scanners suggested</th></tr></thead><tbody id="plRows"></tbody></table></div>
     <h2>Books scanned per day vs. what's needed</h2>
     <div id="plChart"></div>
-    <h2>Suggestions</h2>
-    <ul class="tips" id="plTips"></ul>
+    <ul class="tips" id="plTips" hidden></ul>
   </section>
 
   <section id="v-soon" class="panel hidden">
