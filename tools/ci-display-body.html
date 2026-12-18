@@ -117,7 +117,7 @@ const gC={};function guess(L){if(L in gC)return gC[L];const s=L.replace(/^[A-Z]{
 const hm=t=>t?+t.slice(0,2)*60+ +t.slice(3,5):null;
 function who(L,m){const segs=((STN.u)||{})[L];let best=null;
   if(segs)for(const [k,f,t] of segs){const a=hm(f)??0,b=hm(t)??1e9;if(m>=a&&m<b&&EMP[k]&&(!best||a>=best.a))best={k,a}}
-  if(best)return best.k;const x=LGN[L];if(x&&x.emp&&EMP[x.emp])return x.emp;return null}
+  if(best)return best.k;const x=LGN[L];if(x&&x.emp=='-')return null;if(x&&x.emp&&EMP[x.emp])return x.emp;return guess(L)}   // the login's owner unless changed
 function sub(){un.forEach(f=>f&&f());CI=null;STN={};
   un=[db.doc('ci/'+day).onSnapshot(s=>{CI=s.exists?s.data():null;msg('');render()},e=>msg('Could not load: '+e.message)),
       db.doc('stn/'+day).onSnapshot(s=>{STN=s.exists?s.data():{};render()},()=>{})];render()}

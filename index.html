@@ -1336,7 +1336,8 @@ function ciGuess(L){if(L in ciGuessC)return ciGuessC[L];const s=L.replace(/^[A-Z
   const act=[...hit].filter(k=>EMP[k].active);return ciGuessC[L]=(act.length==1?act[0]:hit.size==1?[...hit][0]:null)}
 const ciMin=t=>t?+t.slice(0,2)*60+ +t.slice(3,5):null;
 // only logins someone has been picked for are credited to a person (logins get shared, so names aren't guessed)
-function ciUsual(L){const x=LGN[L];return x&&x.emp&&EMP[x.emp]?{k:x.emp,g:false}:null}
+// a login counts for its owner (matched from the login name) unless someone else was picked, or "Don't count" (emp '-')
+function ciUsual(L){const x=LGN[L];if(x&&x.emp=='-')return null;if(x&&x.emp&&EMP[x.emp])return {k:x.emp,g:false};const g=ciGuess(L);return g?{k:g,g:true}:null}
 function ciWho(d,L,m){const segs=((CISTN[d]||{}).u||{})[L];let best=null;
   if(segs)for(const [k,f,t] of segs){const a=ciMin(f)??0,b=ciMin(t)??1e9;if(m>=a&&m<b&&EMP[k]&&(!best||a>=best.a))best={k,a}}
   if(best)return best.k;const u=ciUsual(L);return u?u.k:null}
@@ -1355,7 +1356,7 @@ function ciCalc(){const {days}=CIV,sh=$('#cShift').value,pj=$('#cProj').value,P=
   for(const d of days){const v=(CID[d]||{}).v;if(!v)continue;
     for(const [p,,L,m,err] of v[key]||[]){if(pj&&p!=pj||!inSh(m))continue;
       if(d==CIV.to){const l=LD[L]||(LD[L]={n:0,f:m,l:m});l.n++;l.f=Math.min(l.f,m);l.l=Math.max(l.l,m)}
-      const k=ciWho(d,L,m);if(!k)continue;   // logins nobody has been picked for don't count
+      const k=ciWho(d,L,m);if(!k)continue;   // logins set to "Don't count" (or with no owner on the roster) are left out
       const o=P[k]||(P[k]={k,days:{},n:0,e:0,lg:new Set()});
       const dd=o.days[d]||(o.days[d]={f:m,l:m});dd.f=Math.min(dd.f,m);dd.l=Math.max(dd.l,m);o.lg.add(L);o.n++;if(err)o.e++;
       if(d==CIV.to){const h=Math.floor(m/60);H[h]=(H[h]||0)+1}}}
@@ -1376,14 +1377,14 @@ function ciRender(){if(!CIV)return;const cut=CIM=='cut',{P,H,LD}=ciCalc(),q=$('#
   $('#cHour').innerHTML=hs.map(h=>`<tr><td>${fmtMin((h%24)*60)}</td><td class="n">${H[h]}</td><td style="width:55%"><div class="bars"><i style="width:${100*H[h]/mx}%"></i></div></td></tr>`).join('');
   $('#cLDay').textContent=fmtD(to);$('#cWhoH').textContent=cut?'Cutter':'Indexer';const segsOf=L=>((CISTN[to]||{}).u||{})[L]||[];
   const Ls=[...new Set([...Object.keys(LD),...Object.keys((CISTN[to]||{}).u||{}).filter(L=>LD[L])])].sort();
-  const opts=sel=>'<option value="">—</option>'+active().map(e=>`<option value="${esc(e.k)}"${e.k==sel?' selected':''}>${esc(e.name)}</option>`).join('');
+  const opts=(L,sel)=>{const g=ciGuess(L),x=LGN[L];return `<option value="">${g?esc(EMP[g].name)+' (login owner)':'—'}</option><option value="-"${x&&x.emp=='-'?' selected':''}>Don't count</option>`+active().map(e=>`<option value="${esc(e.k)}"${x&&x.emp==e.k?' selected':''}>${esc(e.name)}</option>`).join('')};
   const dis=canWrite?'':' disabled';
   $('#cLogins').innerHTML=Ls.map(L=>{const u=ciUsual(L),x=LD[L]||{n:0},sg=segsOf(L);
     return `<tr data-l="${esc(L)}"><td class="lg">${esc(L)}</td><td class="n">${x.n||''}</td><td>${x.n?fmtMin(x.f%1440)+' – '+fmtMin(x.l%1440):''}</td>
-      <td><select class="who usual"${dis}>${opts(u&&u.k)}</select></td>
+      <td><select class="who usual"${dis}>${opts(L)}</select></td>
       </tr>`}).join('')||`<tr><td colspan="4" class="dim">No books ${word} on this day yet.</td></tr>`}
 $('#cLogins').addEventListener('change',async e=>{const s=e.target.closest('select.usual');if(!s)return;const L=s.closest('tr').dataset.l;
-  try{if(s.value){await db.doc('lgn/'+L).set({k:L,emp:s.value});LGN[L]={k:L,emp:s.value}}else{await db.doc('lgn/'+L).delete();delete LGN[L]}ciRender();show(L+(s.value?' → '+nm(s.value):' → no one'),true)}catch(er){show('Could not save: '+er.message)}});
+  try{if(s.value){await db.doc('lgn/'+L).set({k:L,emp:s.value});LGN[L]={k:L,emp:s.value}}else{await db.doc('lgn/'+L).delete();delete LGN[L]}ciRender();show(L+(s.value=='-'?': not counted':s.value?' → '+nm(s.value):' → login owner'),true)}catch(er){show('Could not save: '+er.message)}});
 $('#cLogins').addEventListener('click',async e=>{const b=e.target.closest('button.cset,button.cclr');if(!b)return;const tr=b.closest('tr'),L=tr.dataset.l,d=CIV.to,ref=db.doc('stn/'+d);
   const cur=((CISTN[d]||{}).u||{})[L]||[];let segs;
   if(b.classList.contains('cclr'))segs=null;
