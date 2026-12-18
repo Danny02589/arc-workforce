@@ -14,3 +14,10 @@ html=f'''<!DOCTYPE html>
 '''
 open(os.path.join(root,'display.html'),'w').write(html)
 print('display.html',len(html))
+
+# Cutting and inventory floor displays (cut.html, inv.html) from tools/ci-display-body.html
+cbody=open(os.path.join(d,'ci-display-body.html')).read()
+for kind,title in (('cut','ARC Cutting'),('inv','ARC Inventory')):
+    h=html.replace('<title>ARC Scanning floor</title>','<title>'+title+'</title>').replace(body,cbody.replace('__KIND__',kind))
+    open(os.path.join(root,kind+'.html'),'w').write(h)
+    print(kind+'.html',len(h))
