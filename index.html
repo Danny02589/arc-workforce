@@ -465,7 +465,6 @@ tr.off td{opacity:.6}
 #v-plan svg text{font:11px system-ui,sans-serif;fill:var(--mute,#6B7785)}
 </style>
     <div class="hd"><h1>Production planner<small>Tells you if we'll finish the books on hand by your date, and what to change if we won't</small></h1></div>
-    <h2>1. Your plan</h2>
     <div class="pl-grid">
       <label>Finish by<input type="date" id="plDue"></label>
       <label>Days off (holidays)<input id="plOff" placeholder="e.g. 12/24, 12/25"></label>
@@ -475,9 +474,9 @@ tr.off td{opacity:.6}
       <label>Scanning hours per scanner per shift<input type="number" id="plHrs" min="1" max="12" step="0.25"></label>
       <label>Averages from the last<input type="number" id="plWin" min="3" max="30" step="1" title="work days"></label>
     </div>
-    <h2>2. Projects</h2>
+    <h2>Projects</h2>
     <div class="scroll"><table><thead><tr><th>Project</th><th>Include</th><th class="n">Books left</th><th>Counted on</th><th class="n">Pages per book</th><th class="n">Books per hour, per scanner</th><th class="n">Books sent back by QC</th></tr></thead><tbody id="plIn"></tbody></table></div>
-    <p class="note" id="plSrc"></p>
+    <p class="note" id="plSrc" hidden></p>
     <div id="plVerdict" class="pl-verdict" hidden></div>
     <div class="stats" id="plStats" style="margin-top:12px"></div>
     <h2>By project</h2>
