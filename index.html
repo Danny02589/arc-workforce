@@ -1657,7 +1657,9 @@ async function aAssign(k,st,at){const d=$('#fDay').value||today,r=(fStn&&fStn.r)
   // whoever is on the station now comes off it at that time
   for(const [k2,v] of Object.entries(r)){if(k2==k)continue;const g=segOf(v);let hit=false;for(const x of g){const it=effT(k2,x[1],'');if(x[0]==st&&!x[2]&&effF(k2,x[1])<=at&&!(it&&it<=at)){x[2]=at;hit=true}}if(hit)ch[k2]=g}
   if(k){const g=segOf(r[k]);const o=g.filter(x=>!x[2]).pop();
-    if(o&&o[0]==st)return Object.keys(ch).length?aSave(d,ch):show((EMP[k]||{}).name+' is already on '+st,true);
+    // a 1st-shift station that already ended at 2:30 doesn't count: putting them back on is overtime, so it gets a new stretch
+    if(o){const oe=effT(k,o[1],'');if(oe&&oe<=at)o[2]=oe}
+    if(o&&o[0]==st&&!o[2])return Object.keys(ch).length?aSave(d,ch):show((EMP[k]||{}).name+' is already on '+st,true);
     // leaving their open station at that time (an open station that starts later was a mistake and is dropped)
     for(let i=g.length-1;i>=0;i--){const x=g[i];if(x[2])continue;const it=effT(k,x[1],'');if(x[1]&&x[1]>at)g.splice(i,1);else if(!(it&&it<=at))x[2]=at}
     // first station of the day at the start of their shift: no start time needed
