@@ -454,13 +454,19 @@ tr.off td{opacity:.6}
 #v-plan .pl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;margin:6px 0 14px}
 #v-plan .pl-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mute,#6B7785)}
 #v-plan .pl-grid input,#v-plan td input{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line,#d5dbe3);border-radius:8px;background:var(--card,#fff);color:inherit}
-#v-plan td input{width:110px}#v-plan td input.d{width:140px}#v-plan td{white-space:nowrap}
+#v-plan td input{width:110px}#v-plan td input.d{width:140px}#v-plan td{white-space:nowrap}#v-plan th{white-space:normal;vertical-align:bottom;min-width:64px}
 #v-plan h2{font-size:16px;margin:22px 0 8px}
+#v-plan .pl-how{background:light-dark(#eef4ff,#1b2638);border-radius:10px;padding:10px 14px;margin:4px 0 8px;font-size:14px}#v-plan .pl-how ol{margin:6px 0 0 18px;padding:0}#v-plan .pl-how li{margin:2px 0}
+#v-plan .pl-verdict{font-size:17px;line-height:1.45;padding:12px 16px;border-radius:10px;background:light-dark(#f4f6f9,#1c2535);border-left:6px solid #9aa5b1}
+#v-plan .pl-verdict.good{border-left-color:#1f8a4c;background:light-dark(#eaf7ef,#16291f)}#v-plan .pl-verdict.short{border-left-color:#c0392b;background:light-dark(#fdeeee,#2c1a1a)}
+#v-plan .src{font-size:11px;color:var(--mute,#6B7785);font-weight:400}
 #v-plan .ok{color:#1f8a4c;font-weight:700}#v-plan .bad{color:#c0392b;font-weight:700}#v-plan .warn{color:#b7791f;font-weight:700}
 #v-plan .tips li{margin:4px 0}#v-plan .pj{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 #v-plan svg text{font:11px system-ui,sans-serif;fill:var(--mute,#6B7785)}
 </style>
-    <div class="hd"><h1>Production planner<small>What it takes to finish the inventory on hand by your date, from our own scanning averages</small></h1></div>
+    <div class="hd"><h1>Production planner<small>Tells you if we'll finish the books on hand by your date, and what to change if we won't</small></h1></div>
+    <div class="pl-how"><b>How to use it</b><ol><li>Pick the <b>finish date</b> and any <b>days off</b>.</li><li>Check <b>scanners per shift</b>. Grey numbers are our real averages; type over one to plan with a different number.</li><li>Type the <b>books left</b> for each project and the date you counted them. It counts down by itself as books get scanned.</li><li>Read the answer in <b>step 3</b>: green means we make it, red means we don't and shows what to change.</li></ol></div>
+    <h2>1. Your plan</h2>
     <div class="pl-grid">
       <label>Finish by<input type="date" id="plDue"></label>
       <label>Days off (holidays)<input id="plOff" placeholder="e.g. 12/24, 12/25"></label>
@@ -470,12 +476,15 @@ tr.off td{opacity:.6}
       <label>Scanning hours per scanner per shift<input type="number" id="plHrs" min="1" max="12" step="0.25"></label>
       <label>Averages from the last<input type="number" id="plWin" min="3" max="30" step="1" title="work days"></label>
     </div>
-    <div class="scroll"><table><thead><tr><th>Project</th><th>Plan it</th><th class="n">Books left</th><th>As of</th><th class="n">Pages per book</th><th class="n">Books / hr per scanner</th><th class="n">QC error %</th></tr></thead><tbody id="plIn"></tbody></table></div>
+    <h2>2. Projects</h2>
+    <div class="scroll"><table><thead><tr><th>Project</th><th>Include</th><th class="n">Books left</th><th>Counted on</th><th class="n">Pages per book</th><th class="n">Books per hour, per scanner</th><th class="n">Books sent back by QC</th></tr></thead><tbody id="plIn"></tbody></table></div>
     <p class="note" id="plSrc"></p>
-    <div class="stats" id="plStats" style="margin-top:14px"></div>
-    <div id="plVerdict" style="margin:6px 0 4px;font-size:15px"></div>
+    <h2>3. The answer</h2>
+    <div id="plVerdict" class="pl-verdict"></div>
+    <div class="stats" id="plStats" style="margin-top:12px"></div>
     <h2>By project</h2>
-    <div class="scroll"><table><thead><tr><th>Project</th><th class="n">Books left</th><th class="n">Pages left</th><th class="n">Need / day</th><th class="n">Need / shift</th><th class="n">Pages / day</th><th class="n">Scanners needed / shift</th><th class="n">Suggested / shift</th><th class="n">Scanning it now</th><th class="n">Done / day (last 5 days)</th><th>Finish at that pace</th><th>Finish with suggested</th></tr></thead><tbody id="plRows"></tbody></table></div>
+    <p class="note" style="margin-top:0"><b>Scanners to put on it</b> splits the scanners you have by how much work each project has left. <b>Done by</b> dates in <span class="ok">green</span> make your finish date; <span class="bad">red</span> ones miss it.</p>
+    <div class="scroll"><table><thead><tr><th>Project</th><th class="n">Books left</th><th class="n">Pages left</th><th class="n">Books needed per day</th><th class="n">Per shift</th><th class="n">Pages needed per day</th><th class="n">Scanners needed per shift</th><th class="n">Scanners to put on it</th><th class="n">On it right now</th><th class="n">Books per day lately</th><th>Done by, at the recent pace</th><th>Done by, with the scanners suggested</th></tr></thead><tbody id="plRows"></tbody></table></div>
     <h2>Books scanned per day vs. what's needed</h2>
     <div id="plChart"></div>
     <h2>Suggestions</h2>
@@ -1430,7 +1439,7 @@ function plFill(){const A=plAvg(),f=(id,v,ph)=>{const el=$(id);if(document.activ
     <td class="n"><input type="number" class="ppb" min="1" value="${esc(p.ppb)}" placeholder="${a.ppb?'avg '+Math.round(a.ppb):''}"${dis}></td>
     <td class="n"><input type="number" class="rate" min="0.5" step="0.1" value="${esc(p.rate)}" placeholder="${a.rate?(a.est?'est ':'avg ')+a.rate.toFixed(1):''}" title="${a.est?'No scanning history for this project yet: estimated from our pages per scanner-hour':''}"${dis}></td>
     <td class="n">${a.ppb?(100*a.fail).toFixed(1)+'%':'—'}</td></tr>`}).join('');
-  const K=PLK.K;$('#plSrc').textContent=(K.days?`Averages from ${K.days} work days (${fmtD(K.from)} – ${fmtD(K.to)}). `:'No scanning history yet. ')+'Leave a box empty to use the number shown in grey. '+(pg?`Books left in grey = AI Scanning's received minus scanned at TXCA (updated ${new Date(pg.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}). `:'')+'Enter your own count and its date to override it; books scanned since that date come off automatically.'}
+  const K=PLK.K;$('#plSrc').innerHTML=`<b>Grey numbers</b> are filled in for you: pages per book and books per hour are our averages over the last ${K.days||0} work days${K.days?' ('+fmtD(K.from)+' – '+fmtD(K.to)+')':''}; books left in grey is AI Scanning's count (books received minus scanned here${pg?', as of '+new Date(pg.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''}). Type your own number to use it instead. "Books sent back by QC" are rescanned, so the plan adds them as extra work.`}
 function plCalc(){const A=plAvg(),{K,now,done,pg,todayDone}=PLK,off=PL.off||[];
   const shifts=Math.max(1,Math.min(3,+PL.shifts||2)),hrs=plNum(PL.hrs)??A.hrs??7,S1=plNum(PL.s1)??Math.round(A.s1||0),S2=shifts>=2?(plNum(PL.s2)??Math.round(A.s2||0)):0;
   const due=PL.due||'';let days=0;
@@ -1454,12 +1463,13 @@ function plCalc(){const A=plAvg(),{K,now,done,pg,todayDone}=PLK,off=PL.off||[];
 function plAddWork(n,off){let d=today,left=n;let g=0;while(left>0&&g++<1000){if(isWork(d,off))left-=1;if(left>0)d=addDays(d,1)}return d}
 function plRender(){if(!PL||!PLK)return;const C=plCalc(),f=n=>n==null||!isFinite(n)?'—':Math.round(n).toLocaleString(),f1=n=>n==null||!isFinite(n)?'—':n.toFixed(1);
   const late=d=>C.due&&d&&d>C.due;
-  $('#plStats').innerHTML=[[f(C.left),'Books left'],[C.due?f1(C.days):'—','Work days left'+(C.due?' (to '+fmtD(C.due)+')':'')],[C.days>0?f(C.work/C.days):'—','Books needed per day'],[f(C.capDay),'Books per day with your scanners'],[f1(C.needSc),'Scanners needed per shift'],[C.S,'Scanners per shift on hand'],[C.finish?fmtD(C.finish):'—','Done by, with your scanners']].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  $('#plStats').innerHTML=[[f(C.left),'Books left to scan'],[C.due?f1(C.days):'—','Work days left'+(C.due?' (until '+fmtD(C.due)+')':'')],[C.days>0?f(C.work/C.days):'—','Books we need per day'],[f(C.capDay),'Books we can do per day'],[f1(C.needSc),'Scanners needed each shift'],[C.S,'Scanners we have each shift'],[C.finish?fmtD(C.finish):'—','Finish date at this staffing']].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
   const short=Math.ceil(C.needSc-C.S-1e-9);
-  $('#plVerdict').innerHTML=!C.due?'Pick a finish date to see what it takes.':C.days<=0?'<span class="bad">The finish date has passed.</span>':
-    short>0?`<span class="bad">Short by about ${short} scanner${short==1?'':'s'} per shift</span> to finish by ${fmtD(C.due)} at our averages, or about ${f((C.work/C.days-C.capDay)/C.shifts)} more books per shift. At this staffing it's done ${C.finish?fmtD(C.finish):'—'}.`:
-    `<span class="ok">On track:</span> ${C.S} scanners per shift finish by ${C.finish?fmtD(C.finish):'—'}, with about ${f1(C.S-C.needSc)} scanner${C.S-C.needSc>=1.5?'s':''} per shift to spare.`+(C.finishPace&&late(C.finishPace)?` <span class="warn">But at the pace of the last ${PLK.K.days} days (${f(C.paceDay)} books a day) it would be ${fmtD(C.finishPace)}.</span>`:'');
-  $('#plRows').innerHTML=C.P.map(x=>`<tr><td><span class="pj" style="background:${PLC[x.k]}"></span><b>${PLN[x.k]}</b></td><td class="n" title="from ${x.src}">${f(x.left)}</td><td class="n">${f(x.left*x.ppb)}</td><td class="n">${x.perDay!=null?f(x.perDay):'—'}</td><td class="n">${x.perDay!=null?f(x.perDay/C.shifts):'—'}</td><td class="n">${x.perDay!=null?f(x.perDay*x.ppb):'—'}</td>
+  const V=$('#plVerdict');V.className='pl-verdict'+(!C.due||C.days<=0?'':short>0?' short':' good');
+  V.innerHTML=!C.due?'Pick a <b>finish date</b> in step 1 to see the answer.':C.days<=0?'<span class="bad">The finish date has already passed.</span> Pick a later one.':
+    short>0?`<span class="bad">We won't make ${fmtD(C.due)}.</span> We have ${f(C.left)} books left and ${f1(C.days)} work days, so we need <b>${f(C.work/C.days)} books a day</b>. With ${C.S} scanners a shift we can do about <b>${f(C.capDay)}</b> a day, which finishes on <b>${C.finish?fmtD(C.finish):'—'}</b>.<br>To make the date: add about <b>${short} scanner${short==1?'':'s'} per shift</b> (about ${f((C.work/C.days-C.capDay)/C.shifts)} more books each shift).`:
+    `<span class="ok">We'll make ${fmtD(C.due)}.</span> We have ${f(C.left)} books left and need <b>${f(C.work/C.days)} a day</b>. With ${C.S} scanners a shift we can do about <b>${f(C.capDay)}</b> a day and finish on <b>${C.finish?fmtD(C.finish):'—'}</b>, with about ${f1(C.S-C.needSc)} scanner${C.S-C.needSc>=1.5?'s':''} a shift to spare.`+(C.finishPace&&late(C.finishPace)?`<br><span class="warn">Watch out:</span> lately we've only done ${f(C.paceDay)} books a day. At that pace we'd finish ${fmtD(C.finishPace)}, so keep the scanners on it.`:'');
+  $('#plRows').innerHTML=C.P.map(x=>`<tr><td><span class="pj" style="background:${PLC[x.k]}"></span><b>${PLN[x.k]}</b></td><td class="n">${f(x.left)} <span class="src">${x.src=='you'?'your count':x.src=='AI Scanning'?'AI Scanning':''}</span></td><td class="n">${f(x.left*x.ppb)}</td><td class="n">${x.perDay!=null?f(x.perDay):'—'}</td><td class="n">${x.perDay!=null?f(x.perDay/C.shifts):'—'}</td><td class="n">${x.perDay!=null?f(x.perDay*x.ppb):'—'}</td>
     <td class="n">${f1(x.need)}</td><td class="n"><b>${x.alloc}</b></td><td class="n">${PLK.hasNow?x.now:'—'}</td><td class="n">${f(x.pace)}</td>
     <td class="${late(x.finishPace)?'bad':'ok'}">${x.finishPace?fmtD(x.finishPace):'—'}</td><td class="${late(x.finishPlan)?'bad':'ok'}">${x.finishPlan?fmtD(x.finishPlan):'—'}</td></tr>`).join('');
   // chart: books per day by project (last days) against what's needed per day now
