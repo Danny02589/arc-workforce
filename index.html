@@ -484,7 +484,8 @@ tr.off td{opacity:.6}
     <div class="scroll"><table><thead><tr><th>Project</th><th class="n">Books left</th><th class="n">Pages left</th><th class="n">Books needed per day</th><th class="n">Per shift</th><th class="n">Pages needed per day</th><th class="n">Scanners needed per shift</th><th class="n">Scanners to put on it</th><th class="n">On it right now</th><th class="n">Books per day lately</th><th>Done by, at the recent pace</th><th>Done by, with the scanners suggested</th></tr></thead><tbody id="plRows"></tbody></table></div>
     <h2>Books scanned per day vs. what's needed</h2>
     <div id="plChart"></div>
-    <ul class="tips" id="plTips" hidden></ul>
+    <h2>Suggestions</h2>
+    <ul class="tips" id="plTips"></ul>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -1477,11 +1478,15 @@ function plRender(){if(!PL||!PLK)return;const C=plCalc(),f=n=>n==null||!isFinite
   $('#plChart').innerHTML=D.length?`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto">${g}</svg><div class="note">${PLP.map(k=>`<span class="pj" style="background:${PLC[k]}"></span>${PLN[k]}`).join(' &nbsp; ')}</div>`:'<p class="note">No scanning history yet.</p>';
   // suggestions
   const T=[];if(C.due&&C.days>0){
-    if(short>0){T.push(`Add about ${short} scanner${short==1?'':'s'} per shift, or ${f(Math.ceil((C.work/C.days-C.capDay)/(C.S?C.capDay/C.S/C.hrs/C.shifts:10)))} overtime scanner-hours a day, to finish by ${fmtD(C.due)}.`);
+    if(short>0){T.push(`Add about ${short} more scanner${short==1?'':'s'} per shift to finish by ${fmtD(C.due)}.`);
+      // the same gap as overtime: how many scanners, each working how many extra hours a day
+      const perHr=C.S&&C.hrs&&C.shifts?C.capDay/(C.S*C.shifts*C.hrs):0,otH=perHr?(C.work/C.days-C.capDay)/perHr:0,have=C.S1+C.S2;
+      const opts=[1,2,3,4].map(h=>({h,n:Math.ceil(otH/h)})).filter(o=>o.n<=have);
+      if(opts.length)T.push('Or with overtime: '+opts.map(o=>`${o.n} scanner${o.n==1?'':'s'} working ${o.h} extra hour${o.h==1?'':'s'} a day each`).join(', or ')+'.');
+      else if(otH)T.push(`Overtime alone can't close it: even all ${have} scanners working 4 extra hours a day falls short.`);
       if(C.shifts<2)T.push('A second shift would double the scanner-hours per day.')}
     if(PLK.hasNow)for(const x of C.P){const d=x.alloc-x.now;if(Math.abs(d)>=2)T.push(`${PLN[x.k]}: ${x.now} scanning it now, ${x.alloc} suggested. ${d>0?'Move '+d+' more onto it':'You could move '+(-d)+' off it'}.`)}
     for(const x of C.P)if(x.finishPace&&late(x.finishPace)&&x.work>0)T.push(`${PLN[x.k]} is behind: ${f(x.pace)} books a day lately vs ${f(x.perDay)} needed.`);
-    const hrsAvg=plAvg().hrs;if(hrsAvg&&hrsAvg<C.hrs-0.25)T.push(`Scanners average ${hrsAvg.toFixed(1)} scanning hours a shift, but the plan uses ${C.hrs}. Use the average, or cut idle time at the stations.`);
     const qc=C.P.filter(x=>plAvg()[x.k].fail>=0.015);for(const x of qc)T.push(`${PLN[x.k]}: ${(100*plAvg()[x.k].fail).toFixed(1)}% of books come back as QC errors and get rescanned; that's ${f(x.left*plAvg()[x.k].fail)} extra books in the plan.`)}
   if(!T.length&&C.due)T.push('Nothing to change: the scanners on hand cover the plan.');
   $('#plTips').innerHTML=T.map(t=>`<li>${esc(t)}</li>`).join('')||'<li class="dim">Pick a finish date.</li>'}
