@@ -310,9 +310,9 @@ function render(){
   $('#tView').textContent=CFG.view=='hour'?'Last hour · '+hl:'Today · '+D.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
   $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</b><br>${UPD_NOTE}`:(TRC?'From the scan trace upload':'Waiting for the first update');
   const PN={H:'Hubble',P:'Press',E:'Egret',A:'Alpha'},ORDER=['H','P','E','A'];
-  // one tile per station (one person): books from every project together, filed under the project it scanned the most
-  const by={};for(const [pj,st,m,pg,f] of rows){const o=by[st]||(by[st]={st,n:0,h:0,f:0,fh:0,pg:0,pp:{}});o.n++;o.f+=f;o.pg+=pg||0;o.pp[pj]=(o.pp[pj]||0)+1;if(m>=hS&&m<hE){o.h++;o.fh+=f}}
-  const list=Object.values(by);for(const o of list)o.p=Object.entries(o.pp).sort((a,b)=>b[1]-a[1])[0][0];
+  // one tile per station (one person): books from every project together, filed under the project it scanned last
+  const by={};for(const [pj,st,m,pg,f] of rows){const o=by[st]||(by[st]={st,n:0,h:0,f:0,fh:0,pg:0,lm:-1,p:pj});o.n++;o.f+=f;o.pg+=pg||0;if(m>=o.lm){o.lm=m;o.p=pj}if(m>=hS&&m<hE){o.h++;o.fh+=f}}
+  const list=Object.values(by);
   const tot=rows.length,tpg=rows.reduce((a,r)=>a+(r[3]||0),0),lh=list.reduce((a,o)=>a+o.h,0),qc=list.reduce((a,o)=>a+o.f,0),qh=list.reduce((a,o)=>a+o.fh,0);
   const pc=Object.fromEntries(ORDER.map(k=>[k,rows.filter(r=>r[0]==k).length]));
   const active=new Set(list.filter(o=>o.h).map(o=>o.st)).size;
