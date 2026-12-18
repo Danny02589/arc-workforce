@@ -146,7 +146,8 @@ function render(){
   $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</b><br>Next update at half past`:'Waiting for the first update';
   let rows=((CI&&CI[CUT?'cut':'inv'])||[]).filter(r=>CFG.projects.includes(r[0]));
   if(CFG.shift)rows=rows.filter(r=>CFG.shift=='1st'?r[3]<870:r[3]>=870);
-  const P={},H={};for(const [p,,L,m,err] of rows){const k=who(L,m)||('?'+L),o=P[k]||(P[k]={k,n:0,e:0,f:m,l:m,p:{}});o.n++;if(err)o.e++;o.f=Math.min(o.f,m);o.l=Math.max(o.l,m);o.p[p]=(o.p[p]||0)+1;const h=Math.floor(m/60);H[h]=(H[h]||0)+1}
+  const P={},H={};for(const [p,,L,m,err] of rows){const k=who(L,m);if(!k)continue;   // only logins picked on the Cutting / Inventory page count
+    const o=P[k]||(P[k]={k,n:0,e:0,f:m,l:m,p:{}});o.n++;if(err)o.e++;o.f=Math.min(o.f,m);o.l=Math.max(o.l,m);o.p[p]=(o.p[p]||0)+1;const h=Math.floor(m/60);H[h]=(H[h]||0)+1}
   const list=Object.values(P).map(o=>{o.h=hrs(o.f,o.l);o.rate=o.l-o.f>=15?o.n/Math.max(o.h,.25):null;o.name=o.k[0]=='?'?o.k.slice(1):shortName((EMP[o.k]||{}).name||o.k);o.pj=Object.entries(o.p).sort((a,b)=>b[1]-a[1])[0][0];return o}).sort((a,b)=>b.n-a.n);
   const tot=rows.length,th=list.reduce((a,o)=>a+o.h,0),errs=list.reduce((a,o)=>a+o.e,0);
   const now=new Date(),endMin=day==WD(now)?wMin(now):(pulled&&WD(pulled)==day?wMin(pulled):Math.max(0,...rows.map(r=>r[3]))+1);
