@@ -283,7 +283,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
 .sw input:checked{background:var(--teal)}.sw input:checked::after{left:23px}
 </style>
     <div class="hd">
-      <h1>Attendance<small>Daily status by employee · changes save automatically</small></h1>
+      <h1>Attendance</h1>
       <div class="wk"><button class="btn" id="gPrev" aria-label="Previous week">‹</button><b id="gRange"></b><button class="btn" id="gNext" aria-label="Next week">›</button></div>
       <button class="btn dark" id="gToday">Today</button>
     </div>
@@ -298,7 +298,7 @@ table.g td.tday{background:light-dark(#f3fbf9,#10262a)}
     <h2>Note</h2>
     <div class="note" id="cWho"></div>
     <label class="sw"><input type="checkbox" id="cEx"> Excused</label>
-    <div class="note" style="margin-bottom:10px">Excused absences, lates and early departures don't count against the person.</div>
+    
     <div class="full"><label>Note<textarea id="cNote" placeholder="Reason, who approved it, doctor's note…"></textarea></label></div>
     <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="save" id="cSave">Save</button></div>
   </form></dialog>
@@ -346,12 +346,12 @@ tr.off td{opacity:.6}
     </div>
     <div id="tUna"></div>
     <div class="tw"><table class="t"><thead><tr><th>Employee</th><th>Shift</th><th>Status</th><th>Excused</th><th>Note</th><th>Station</th><th class="n">Books</th><th class="n">Books/hr</th></tr></thead><tbody id="dRows"></tbody></table></div>
-    <p class="note" id="tFoot">Changes save as you make them. Stations: type the station number (e.g. 515). Use ⋯ for a late start, a station move, or a trainee.</p>
+    <p class="note" id="tFoot" hidden></p>
   </section>
 
   <dialog id="sDlg"><form method="dialog" id="sForm">
     <h2 id="sWho">Station</h2>
-    <p class="note" style="margin:0 0 12px">Books go to whoever is on a station at the time of each scan. Leave times blank for the whole shift.</p>
+    
     <div class="grid2">
       <label>Station<input id="sSt" inputmode="numeric" placeholder="515"></label>
       <label>Started there at (if late / took over)<input type="time" id="sFr"></label>
@@ -363,17 +363,17 @@ tr.off td{opacity:.6}
   </form></dialog>
 
   <section id="v-trace" class="panel hidden">
-    <div class="hd"><h1>Upload scan trace<small>Central Scan Trace from AI Scanning (Press or Hubble, CSV or Excel)</small></h1><button class="btn" data-back>‹ Overview</button></div>
+    <div class="hd"><h1>Upload scan trace</h1><button class="btn" data-back>‹ Overview</button></div>
     <div class="drop">
       <p style="margin-top:0"><b>Upload the Central Scan Trace export.</b> Upload Hubble, Press and Egret separately; each replaces only its own project for that day.</p>
       <input type="file" id="xFile" accept=".csv,.xlsx,.xls">
-      <p class="note">Only TXCA stations are counted. A work day runs 4:00 AM to 4:00 AM. Fails: image-quality on both projects, missing/weird pages on Press. Hubble fails from the QC Rejection Report and book values come from the daily automatic pull.</p>
+      
     </div>
     <div id="xPrev" style="margin-top:14px"></div>
   </section>
 
   <section id="v-train" class="panel hidden">
-    <div class="hd"><h1>Training<small>Who can work each department · click a cell to change it · active employees only</small></h1></div>
+    <div class="hd"><h1>Training</h1></div>
     <div class="bar">
       <label>Search<input id="tQ" placeholder="Name or ID"></label>
       <label>Shift<select id="tShift"><option value="">All shifts</option><option>1st</option><option>2nd</option></select></label>
@@ -387,7 +387,7 @@ tr.off td{opacity:.6}
   </section>
 
   <section id="v-safety" class="panel hidden">
-    <div class="hd"><h1>Safety<small>First Reports of Injury · click a report to open it</small></h1><button class="btn pri" id="sfNew">New report</button></div>
+    <div class="hd"><h1>Safety</h1><button class="btn pri" id="sfNew">New report</button></div>
     <div class="stats" id="sfStats"></div>
     <div class="bar"><label>Search<input id="sfQ" placeholder="Name or what happened"></label></div>
     <div class="scroll"><table><thead><tr><th>Date</th><th>Employee</th><th>What happened</th><th>Injury</th><th>Treated</th><th>Lost time</th><th></th></tr></thead><tbody id="sfRows"></tbody></table></div>
@@ -398,7 +398,7 @@ tr.off td{opacity:.6}
   </section>
 
   <section id="v-quality" class="panel hidden">
-    <div class="hd"><h1>Quality<small>Scanner QC errors by pallet · missing pages, weird and image quality · same count as the floor screens</small></h1></div>
+    <div class="hd"><h1>Quality</h1></div>
     <div class="bar">
       <label>Day<input type="date" id="qDay"></label>
       <label>Shift<select id="qShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
@@ -432,7 +432,7 @@ tr.off td{opacity:.6}
 #v-ci td.lg{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}#v-ci .gs{color:var(--mute,#6B7785);font-size:12px}
 #v-ci h2{font-size:16px;margin:22px 0 8px}#v-ci select.who{max-width:190px}#v-ci input.ft{width:96px}
 </style>
-    <div class="hd"><h1 id="cTitle">Cutting<small id="cSubT"></small></h1></div>
+    <div class="hd"><h1 id="cTitle">Cutting<small id="cSubT" hidden></small></h1></div>
     <div class="bar">
       <label>From<input type="date" id="cFrom"></label>
       <label>To<input type="date" id="cTo"></label>
@@ -441,7 +441,7 @@ tr.off td{opacity:.6}
       <label>Search<input id="cQ" placeholder="Name or login" style="width:160px"></label>
       <button class="btn dl" id="cXls">Export to Excel</button>
     </div>
-    <div id="cSum" class="note" style="margin-bottom:10px"></div>
+    <div id="cSum" class="note" hidden></div>
     <div class="stats" id="cStats"></div>
     <div class="scroll"><table><thead id="cHead"></thead><tbody id="cRows"></tbody></table></div>
     <div id="cHourW"><h2 id="cHourT">By hour</h2><div class="scroll"><table><thead><tr><th>Hour</th><th class="n" id="cHourH">Books</th><th></th></tr></thead><tbody id="cHour"></tbody></table></div></div>
@@ -494,7 +494,7 @@ tr.off td{opacity:.6}
   </section>
 
   <section id="v-import" class="panel hidden">
-    <div class="hd"><h1>Upload punches<small>NGTeco time clock export</small></h1><button class="btn" data-back>‹ Overview</button></div>
+    <div class="hd"><h1>Upload punches</h1><button class="btn" data-back>‹ Overview</button></div>
     <div class="bar">
       <label>Which shift is this file for?<select id="iShift"><option value="">Pick the shift</option><option>1st</option><option>2nd</option><option value="both">Both shifts</option></select></label>
       <label>1st shift start<input type="time" id="iS1" value="06:00"></label>
@@ -504,7 +504,7 @@ tr.off td{opacity:.6}
     <div class="drop">
       <p style="margin-top:0"><b>Upload the NGTeco punch export</b> (Excel or CSV).</p>
       <input type="file" id="iFile" accept=".csv,.xlsx,.xls">
-      <p class="note">Punches before 4:00 AM count toward the day before. Special schedules override the shift start. Vacation and OFF days are left alone, and notes and excused flags are kept.</p>
+      
     </div>
     <div id="iMap" class="bar hidden" style="margin-top:14px"></div>
     <div id="iPrev" style="margin-top:14px"></div>
@@ -520,7 +520,7 @@ tr.off td{opacity:.6}
 #uList tr.off td{opacity:.55}
 </style>
   <dialog id="uDlgU" style="width:min(760px,96vw)"><form method="dialog">
-    <h2>Users</h2><p class="note" style="margin:0 0 10px">Admins can edit everything and manage users. Editors can edit attendance, stations and the roster. View only can look but not change anything. PINs are stored scrambled; set a new one if someone forgets.</p>
+    <h2>Users</h2>
     <div class="scroll" style="max-height:46vh"><table><thead><tr><th>Name</th><th>Role</th><th>PIN</th><th>Status</th></tr></thead><tbody id="uList"></tbody></table></div>
     <div class="acts"><button class="btn" value="close">Close</button></div></form>
     <form id="uAddF" class="bar" style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
@@ -531,15 +531,15 @@ tr.off td{opacity:.6}
   </dialog>
 
   <section id="v-log" class="panel hidden">
-    <div class="hd"><h1>Reports<small>Change log · every save, who made it and when</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="true">Change log</button></div></div>
+    <div class="hd"><h1>Reports</h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="true">Change log</button></div></div>
     <div class="bar"><input id="lQ" placeholder="Search: a name, a date like Dec 4, Absent…" style="width:300px"><label>Changed by<select id="lWho"></select></label>
       <button class="btn" id="lRefresh">Refresh</button><button class="btn" id="lMore">Load older</button><button class="btn" id="lExport">Export to Excel</button><span class="note" id="lCount"></span></div>
     <div class="scroll"><table><thead><tr><th>When</th><th>Who</th><th>What changed</th></tr></thead><tbody id="lRows"><tr><td colspan="3" class="dim">Loading…</td></tr></tbody></table></div>
-    <p class="note">Changes made before sign-in was added show as the GitHub account owner.</p>
+    
   </section>
 
   <section id="v-report" class="panel hidden">
-    <div class="hd"><h1>Reports<small>Attendance · active employees only</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="true">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div></div>
+    <div class="hd"><h1>Reports</h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="true">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div></div>
     <div class="bar">
       <label>From<input type="date" id="rFrom"></label>
       <label>To<input type="date" id="rTo"></label>
@@ -551,11 +551,11 @@ tr.off td{opacity:.6}
     <div id="rSum" class="note" style="margin-bottom:10px"></div>
     <div class="stats" id="rStats"></div>
     <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Scheduled days</th><th class="n">Absent</th><th class="n">No call</th><th class="n">Unexcused</th><th class="n">Late</th><th class="n">Early dep.</th><th class="n">Vacation/OFF</th><th class="n">Attendance</th><th class="n">Books</th><th class="n">Books/hr</th></tr></thead><tbody id="rRows"></tbody></table></div>
-    <p class="note">Active employees only. Scheduled days are weekdays from the person's first record in the range, minus Vacation/OFF days. Attendance = 1 − (Absent + No call) ÷ scheduled days. Click a row for that person's days.</p>
+    
   </section>
 
   <section id="v-prod" class="panel hidden">
-    <div class="hd"><h1>Reports<small>Productivity · daily totals per person</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="true">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div></div>
+    <div class="hd"><h1>Reports</h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="true">Productivity</button><button type="button" data-r="staff" aria-pressed="false">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div></div>
     <div class="bar">
       <label>From<input type="date" id="pFrom"></label>
       <label>To<input type="date" id="pTo"></label>
@@ -568,7 +568,7 @@ tr.off td{opacity:.6}
     <div id="pSum" class="note" style="margin-bottom:10px"></div>
     <div class="stats" id="pStats"></div>
     <div class="scroll"><table class="stack"><thead><tr><th>Employee</th><th>Shift</th><th class="n">Days</th><th class="n">Books</th><th class="n">Hubble</th><th class="n">Press</th><th class="n">Egret</th><th class="n">Alpha</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">QC fails</th><th class="n">QC pass %</th><th class="n">Book value</th></tr></thead><tbody id="pRows"></tbody></table></div>
-    <p class="note">Daily totals per person, from the scan trace and station board (scan sheets before Dec 2026). Hours run from first to last scan, minus the break. Click a row for that person's days.</p>
+    
   </section>
 
   <section id="v-kpi" class="panel hidden">
@@ -578,7 +578,7 @@ tr.off td{opacity:.6}
 #v-kpi td.nm,#v-kpi th.nm{position:sticky;left:0;z-index:1;background:var(--card);white-space:nowrap}#v-kpi th.nm{z-index:2}#v-kpi td.nm{font-weight:600}
 #v-kpi .av{background:var(--bg);font-weight:700}
 </style>
-    <div class="hd"><h1>KPIs<small id="kSub">Per person, since names went on the station board</small></h1>
+    <div class="hd"><h1>KPIs<small id="kSub"></small></h1>
       <div class="seg" id="kMode"><button type="button" data-m="avg" aria-pressed="true">Averages</button><button type="button" data-m="day" aria-pressed="false">Day by day</button></div></div>
     <div class="bar">
       <label>From<input type="date" id="kFrom"></label>
@@ -591,7 +591,7 @@ tr.off td{opacity:.6}
     <div id="kSum" class="note" style="margin-bottom:10px"></div>
     <div class="stats" id="kStats"></div>
     <div class="scroll"><table><thead id="kHead"></thead><tbody id="kRows"></tbody></table></div>
-    <p class="note">Per hour = total ÷ hours from first to last scan, minus the break. Per day = total ÷ days scanned. QC pass % = books with no scanner mistake ÷ books scanned. Today counts in the averages once the day is over. Books scanned by someone who wasn't on the station board are left out. Click a person for their days, or a date to see only that day.</p>
+    
   </section>
 
   <section id="v-staff" class="panel hidden">
@@ -612,7 +612,7 @@ tr.off td{opacity:.6}
 @media(max-width:900px){.cards{grid-template-columns:1fr}}
 </style>
     <div class="hd">
-      <h1>Reports<small>Staffing by agency · coverage and attendance</small></h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="true">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div>
+      <h1>Reports</h1><div class="seg rsw"><button type="button" data-r="report" aria-pressed="false">Attendance</button><button type="button" data-r="prod" aria-pressed="false">Productivity</button><button type="button" data-r="staff" aria-pressed="true">Staffing by agency</button><button type="button" data-r="log" aria-pressed="false">Change log</button></div>
       <select id="sPer" aria-label="Period"><option value="today">Today</option><option value="yday">Yesterday</option><option value="week">This week</option><option value="month">This month</option></select>
     </div>
     <div class="kpi"><small>Attendance rate</small><b id="sRate">—</b><span class="note" id="sRateN"></span></div>
@@ -629,7 +629,7 @@ tr.off td{opacity:.6}
   </section>
 
   <section id="v-roster" class="panel hidden">
-    <div class="hd"><h1>Roster<small>Employees and shifts · click someone for their history</small></h1></div>
+    <div class="hd"><h1>Roster</h1></div>
     <div class="bar">
       <label>Search<input id="eQ" placeholder="Name, ID, username"></label>
       <label>Show<select id="eAct"><option value="1">Active</option><option value="0">Inactive</option><option value="">Everyone</option></select></label>
@@ -681,10 +681,10 @@ tr.off td{opacity:.6}
   <p id="aNow" style="margin:0 0 10px"></p>
   <div class="grid2"><label>Scanner<select id="aWho"></select></label><label>What time did they start here?*<input type="time" id="aAt" required></label></div>
   <div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="btn sm" id="aNowB">Now</button><button type="button" class="btn sm" id="aShiftB">Start of their shift</button></div>
-  <p class="note" style="margin:8px 0">Books scanned here from that time are credited to them. Whoever is on it comes off at that time, and the scanner leaves any other station.</p>
+  
   <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:14px 0 4px">Today on this station</h3>
   <table class="ahist"><thead><tr><th>Scanner</th><th>Started</th><th>Left</th><th></th></tr></thead><tbody id="aHist"></tbody></table>
-  <p class="note" style="margin:6px 0 0">Wrong time? Change it in the list and click Save times. Didn't come in? Click Remove.</p>
+  
   <div class="acts"><button class="btn" id="aClear" style="margin-right:auto">Take everyone off</button><button class="btn" id="aFix">Save times</button><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn pri" id="aGo">Assign</button></div>
 </form></dialog>
 <dialog id="wkDlg" style="max-width:none;width:min(940px,96vw)"><form method="dialog" id="wkForm">
@@ -700,7 +700,7 @@ tr.off td{opacity:.6}
   <div class="scroll"><table class="wkca"><thead><tr><th>Category</th><th>Item #</th><th>Corrective action taken</th><th>Date</th><th></th></tr></thead><tbody id="wkCa"></tbody></table></div>
   <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn sm" id="wkCaAdd">Add row</button><button type="button" class="btn sm" id="wkCaFill">Add every item marked as a problem</button></div>
   <div class="sfg" style="margin-top:14px"><label>Completed by (signature line)<input name="sig" list="sfEmpList"></label><label>Date<input type="date" name="sigDate"></label><span></span></div>
-  <p class="note">Signatures are signed on the printed copy.</p>
+  
   <div class="acts"><button class="btn" id="wkDel" style="margin-right:auto">Delete</button><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn" id="wkPrint">Print</button><button class="btn" id="wkPdf">Download PDF</button><button class="btn pri" id="wkSave">Save</button></div>
 </form></dialog>
 <dialog id="sfDlg" style="max-width:none;width:min(900px,96vw)"><form method="dialog" id="sfForm">
@@ -738,10 +738,10 @@ tr.off td{opacity:.6}
     <label>Name<input name="w3n"></label><label>Phone<input name="w3p" type="tel"></label>
   </div>
   <h3 class="sfh">Injury information</h3>
-  <div class="sfinj"><div id="sfBody"></div><div><p class="note">Click the body where the employee was injured. Click a mark again to remove it.</p>
+  <div class="sfinj"><div id="sfBody"></div><div>
     <div class="checks"><label><input type="checkbox" name="noInj"> No injury</label></div><button type="button" class="btn" id="sfClear">Clear marks</button></div></div>
   <div class="full"><label>Manager notes<textarea name="notes" rows="3"></textarea></label></div>
-  <p class="note">Signatures (employee, supervisor, Human Resources) are signed on the printed copy.</p>
+  
   <datalist id="sfEmpList"></datalist>
   <div class="acts"><button class="btn" id="sfDel" style="margin-right:auto">Delete</button><button class="btn" value="cancel" formnovalidate>Close</button><button class="btn" id="sfPrint">Print</button><button class="btn" id="sfPdf">Download PDF</button><button class="btn pri" id="sfSave">Save</button></div>
 </form></dialog>
@@ -1736,7 +1736,7 @@ function showLock(msg){const L=$('#lock');const list=Object.values(USERS).filter
     <label>PIN<input name="p" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required autocomplete="off" placeholder="4–8 digits"></label>
     ${first?'<label>Confirm PIN<input name="p2" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required autocomplete="off"></label>':''}
     <p class="e" id="lockE"></p><button class="btn pri">${first?'Create admin account':'Sign in'}</button>
-    <p class="note">You'll be signed out after ${IDLE_MIN} minutes without activity.</p></form>`;
+    </form>`;
   L.classList.remove('hidden');if(msg)$('#lockE').textContent=msg;
   const f=$('#lockF');(f.u&&!f.u.value?f.u:f.p).focus();
   f.onsubmit=async ev=>{ev.preventDefault();const e=$('#lockE');e.textContent='';
