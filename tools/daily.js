@@ -50,10 +50,10 @@ for (const d of dates) {
   const pf = 'data/prod/' + d.slice(0, 7) + '.json', pm = rd(pf);
   pm[d] = { date: d, src: 'trace', r: res.r, u: res.u };
   wr(pf, pm);
-  const P = rows.filter(r => r[0] == 'P').length, E = rows.filter(r => r[0] == 'E').length, H = rows.length - P - E, f = rows.filter(r => r[4]).length;
+  const P = rows.filter(r => r[0] == 'P').length, E = rows.filter(r => r[0] == 'E').length, AL = rows.filter(r => r[0] == 'A').length, H = rows.length - P - E - AL, f = rows.filter(r => r[4]).length;
   const v = rows.filter(r => r[0] == 'H').reduce((a, r) => a + r[5], 0), nov = rows.filter(r => r[0] == 'H' && !r[5]).length;
   const un = Object.entries(res.u).sort((a, b) => b[1].n - a[1].n);
-  out.push(`${d}: ${kept ? kept + ' rescanned QC errors kept, ' : ''}${rows.length} books (Hubble ${H}, Press ${P}, Egret ${E}), QC fails ${f}, Hubble value $${Math.round(v).toLocaleString()} (${nov} Hubble books without a price), ` +
+  out.push(`${d}: ${kept ? kept + ' rescanned QC errors kept, ' : ''}${rows.length} books (Hubble ${H}, Press ${P}, Egret ${E}, Alpha ${AL}), QC fails ${f}, Hubble value $${Math.round(v).toLocaleString()} (${nov} Hubble books without a price), ` +
     `${Object.keys(res.r).length} people credited, ${Object.keys(stn).length ? '' : 'NO STATION BOARD, '}unassigned ${un.reduce((a, [, o]) => a + o.n, 0)}` +
     (un.length ? ' [' + un.map(([s, o]) => `station ${s}: ${o.n} books ${o.fs}-${o.ls}`).join('; ') + ']' : ''));
 }
