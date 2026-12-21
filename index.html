@@ -537,7 +537,19 @@ tr.off td{opacity:.6}
 #v-pal .card b{font-size:14px}#v-pal .card .m{display:flex;justify-content:space-between;color:var(--mut);margin:3px 0 6px}#v-pal .card .pbar{width:100%;margin:0}
 @media (max-width:900px){#v-pal .kp{grid-template-columns:repeat(2,1fr)}}
 </style>
-    <div class="hd"><h1>Pallets</h1><button class="btn dl" id="palXls">Export to Excel</button></div>
+    <div class="hd"><h1>Pallets</h1><div style="display:flex;gap:8px"><button class="btn pri" id="palAdd">Add shipment</button><button class="btn dl" id="palXls">Export to Excel</button></div></div>
+    <dialog id="paDlg"><form method="dialog" id="paForm">
+      <h2>Add shipment</h2>
+      <div class="grid2" style="margin-top:12px">
+        <label class="full">Shipment<input id="paName" required placeholder="Book Drop"></label>
+        <label>Project<select id="paProj"><option value="A">Alpha</option><option value="H">Hubble</option><option value="P">Press</option><option value="E">Egret</option></select></label>
+        <label>First pallet<input id="paFrom" type="number" min="1" required></label>
+        <label>Last pallet<input id="paTo" type="number" min="1" required></label>
+        <label>Books per pallet<input id="paBooks" type="number" min="1" value="720"></label>
+      </div>
+      <div id="paSum" style="margin-top:12px;font-weight:600"></div>
+      <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="save" id="paSave">Add</button></div>
+    </form></dialog>
     <div class="kp" id="palKp"></div>
     <div class="scroll"><table class="fun"><thead><tr><th style="text-align:left">Project</th><th>Waiting to cut</th><th>Cutting</th><th>Waiting to scan</th><th>Scanning</th><th>Done</th></tr></thead><tbody id="palFun"></tbody></table></div>
     <div class="fb">
@@ -1729,6 +1741,23 @@ function palRender(){const all=palAll(),f=n=>Math.round(n).toLocaleString();
     $('#palBrd').innerHTML=sts.map(i=>{const L=rows.filter(x=>x.st==i).sort(cmp),show=L.slice(0,60);
       return `<div class="col"><h3><span class="chip s${i}">${STG[i]}</span><span>${L.length}</span></h3>${show.map(x=>`<div class="card" style="border-left-color:${PPC[x.o.p]}"><b>${esc(x.o.k)}</b><div class="m"><span>${esc(x.o.ship||'No shipment')}</span><span>${x.T?f(x.T):'—'}</span></div><span class="pbar"><i style="width:${x.pct}%"></i></span></div>`).join('')}${L.length>show.length?`<div class="dim">+${L.length-show.length} more</div>`:''}</div>`}).join('')}
   palSave()}
+// Add shipment: creates the pallets ahead of indexing (n = expected books); pallets that already exist move to this shipment
+const palId=(p,n)=>({A:'',H:'HB-',P:'PR-',E:'EG-'}[p])+'TXCA-'+String(n).padStart(4,'0');
+function paCalc(){const p=$('#paProj').value,a=+$('#paFrom').value,b=+$('#paTo').value||a,bk=+$('#paBooks').value||0;
+  if(!a||b<a||b-a>=150)return null;const ids=[];for(let i=a;i<=b;i++)ids.push(palId(p,i));
+  return {p,ids,bk,old:ids.filter(k=>PAL[k])}}
+function paShow(){const c=paCalc(),f=n=>n.toLocaleString();
+  $('#paSum').textContent=!c?'':`${c.ids[0]}${c.ids.length>1?' to '+c.ids[c.ids.length-1]:''} · ${c.ids.length} pallet${c.ids.length==1?'':'s'} · ${f((c.ids.length-c.old.length)*c.bk)} books`+(c.old.length?` · ${c.old.length} already listed, will move to this shipment`:'');$('#paSave').disabled=!canWrite||!c}
+function paNext(){const p=$('#paProj').value,re=/(\d+)$/,nums=Object.values(PAL).filter(o=>o.p==p).map(o=>+(o.k.match(re)||[0,0])[1]);const n=(nums.length?Math.max(...nums):0)+1;$('#paFrom').value=n;$('#paTo').value=n;paShow()}
+$('#palAdd').onclick=()=>{$('#paForm').reset();$('#paBooks').value=720;$('#paProj').value=PF.pj.length==1?PF.pj[0]:'A';paNext();$('#paDlg').showModal();$('#paName').focus()};
+$('#paProj').onchange=paNext;['paFrom','paTo','paBooks'].forEach(i=>$('#'+i).addEventListener('input',()=>{if(i=='paFrom'&&+$('#paTo').value<+$('#paFrom').value)$('#paTo').value=$('#paFrom').value;paShow()}));
+$('#paForm').addEventListener('submit',async e=>{if(e.submitter&&e.submitter.value!='save')return;e.preventDefault();const c=paCalc(),name=$('#paName').value.trim();if(!c||!name||!canWrite)return;
+  $('#paSave').disabled=true;let i=0;
+  try{for(const k of c.ids){$('#paSave').textContent=`Adding ${++i}/${c.ids.length}`;
+      if(PAL[k]){await db.doc('pal/'+k).update({ship:name});PAL[k].ship=name}
+      else{const o={k,p:c.p,n:c.bk,d:{},ship:name};await db.doc('pal/'+k).set(o);PAL[k]=o}}
+    $('#paDlg').close();PF.ship=c.p+'|'+name;PF.st=[];delete PF.closed[PF.ship];PF.view='t';palRender();show(`Added ${name}: ${c.ids.length} pallets`,true)}
+  catch(er){show('Could not save: '+er.message);palRender()}finally{$('#paSave').textContent='Add';$('#paSave').disabled=false}});
 // filter controls
 $('#palPj').onclick=e=>{const b=e.target.closest('.fc');if(!b)return;const k=b.dataset.k;PF.pj=PF.pj.includes(k)?PF.pj.filter(x=>x!=k):[...PF.pj,k];palRender()};
 $('#palSt').onclick=e=>{const b=e.target.closest('.fc');if(!b)return;const k=b.dataset.k;PF.st=PF.st.includes(k)?PF.st.filter(x=>x!=k):[...PF.st,k].sort();palRender()};
