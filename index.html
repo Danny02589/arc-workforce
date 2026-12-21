@@ -1088,7 +1088,7 @@ async function preview(){
   if(ci<0||(cdt<0&&(cd<0||ct<0))){$('#iPrev').innerHTML='<div class="msg">Choose the person ID column and either a date+time column or separate date and time columns.</div>';return}
   const P={},NAMES={};let bad=0;
   for(const r of PUNCH.rows){const pid=String(r[ci]||'').trim().replace(/^0+/,'');let d,m;if(cdt>=0){d=parseDate(r[cdt]);m=parseTime(r[cdt])}else{d=parseDate(r[cd]);m=parseTime(r[ct])}
-    if(!pid||!d||m==null){bad++;continue}if(cn>=0&&r[cn])NAMES[pid]=String(r[cn]).trim();if(m<240){d=addDays(d,-1);m+=1440}(P[pid+'|'+d]=P[pid+'|'+d]||[]).push(m)}
+    if(!pid||!d||m==null){bad++;continue}if(cn>=0&&r[cn])NAMES[pid]=String(r[cn]).trim();if(m<(d>='2026-12-21'&&d<='2026-12-27'?180:240)){d=addDays(d,-1);m+=1440}(P[pid+'|'+d]=P[pid+'|'+d]||[]).push(m)}
   const all=[...new Set(Object.keys(P).map(k=>k.split('|')[1]))].filter(d=>d<=today).sort();
   if(!PUNCH.pick)PUNCH.pick=new Set(all.slice(-1));
   const dates=all.filter(d=>PUNCH.pick.has(d));
