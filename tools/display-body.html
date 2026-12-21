@@ -133,7 +133,8 @@ const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
 // 2nd shift starts at SPLIT (minutes after midnight; Austin 2:30 PM). Hours run from that minute past the hour: bucket h = h:30 to (h+1):30
 const SPLIT=870,HOFF=SPLIT%60,blab=h=>{h=((h%24)+24)%24;return (h%12||12)+(HOFF?':'+String(HOFF).padStart(2,'0'):'')+(h<12?' AM':' PM')};
 // 1st shift's books-per-hour chart runs on the hour from the shift start (scans before it count in the first hour)
-const FIRST_START=6;
+// 1st shift starts at 6 AM, except the week of Dec 21, 2026 (10-hour shifts from 4 AM)
+const S1AT=d=>d>='2026-12-21'&&d<='2026-12-27'?'04:00':'06:00';let FIRST_START=6;
 const UPD_NOTE='Next update at half past',FIRST_UPD='7:30 AM';
 // A work day runs 4 AM to 4 AM: 2nd shift scans until about 2 AM, and those count on the day the shift started
 // (the scan data keeps them as minutes past 1440). So the screen keeps showing the shift's day until 4 AM.
@@ -164,7 +165,7 @@ const nameFs=(n,s,w)=>Math.round(Math.max(11,Math.min(s*.3,((w||s*1.55)*.86)/(Ma
 const shortName=n=>{const p=String(n||'').trim().split(/\s+/);return p.length>1?p[0]+' '+p[p.length-1][0]+'.':p[0]||''};
 function whoOn(st){if(!SHOW_NAMES)return '';const live=day==WD(new Date()),nm=wMin(new Date());let best=null;
   for(const [k,v] of Object.entries(STNR))for(const [s2,f,t] of segOf(v)){if(String(s2)!=String(st))continue;
-    const ef=f||((EMPS[k]||{}).shift=='2nd'?'14:30':'06:00'),te=t||((EMPS[k]||{}).shift!='2nd'&&ef<'14:30'?'14:30':'');if(live&&(hmM(ef)>nm||(te&&hmM(te)<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
+    const ef=f||((EMPS[k]||{}).shift=='2nd'?'14:30':S1AT(day)),te=t||((EMPS[k]||{}).shift!='2nd'&&ef<'14:30'?'14:30':'');if(live&&(hmM(ef)>nm||(te&&hmM(te)<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
   return best&&EMPS[best.k]?shortName(EMPS[best.k].name):''}
 function sub(){unsub&&unsub();unsub2&&unsub2();TRC=null;STNR={};unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));
   if(SHOW_NAMES)unsub2=db.doc('stn/'+day).onSnapshot(s=>{STNR=(s.exists&&s.data().r)||{};render()},()=>{});render()}
@@ -230,6 +231,7 @@ function render(){
       return `<section class="sec" style="flex:${r}">${secHead(x)}<div class="tiles" style="--cols:${f.c};--rows:${r}">${x.items.map(o=>`<div class="t ${o.p}${o.h?'':' idle'}">${o.h&&o===top?fig('p_thumbs','hop'):!o.h?fig('p_tired'):o.fh?fig('p_peek','peek'):fig(pal(o.st))}<div class="h${whoOn(o.st)?' hn':''}">${whoOn(o.st)?`<span class="sn">#${esc(o.st)}</span><span class="st nm" style="font-size:${nameFs(whoOn(o.st),s,f.w)}px">${esc(whoOn(o.st))}</span>`:`<span class="st">${esc(o.st)}</span>`}</div>
       <div class="n"><div><b>${fmt(o.n)}</b><span>Today</span></div><div class="hr"><b>${fmtK(o.pg)}</b><span>Pages</span></div><div class="qc${o.f?' bad':''}"><b>${fmt(o.f)}</b><span>QC</span></div></div></div>`).join('')}</div></section>`}).join('')}</div>`}
   const f1=CFG.shift=='1st',cO=f1?0:HOFF,cEnd=Math.floor((endMin-cO)/60),clab=h=>{h=((h%24)+24)%24;return (h%12||12)+(cO?':'+String(cO).padStart(2,'0'):'')+(h<12?'a':'p')};
+  if(FIRST_START==6&&S1AT(day)=='04:00')FIRST_START=4;else if(FIRST_START==4&&S1AT(day)=='06:00')FIRST_START=6;
   const hb={};for(const r of rows){let h=Math.floor((r[2]-cO)/60);if(f1)h=Math.max(h,FIRST_START);if(h<cEnd)hb[h]=(hb[h]||0)+1}
   const hs=Object.keys(hb).map(Number);let h0=hs.length?Math.min(...hs):Math.max(0,cEnd-1),h1=Math.max(cEnd-1,h0);
   // 2nd shift's chart starts at its first hour (2:30 block at Austin); 1st shift's runs on the hour from FIRST_START to the shift change
