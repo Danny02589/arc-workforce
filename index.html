@@ -131,6 +131,7 @@ nav button[aria-selected=true]{background:#22344f;color:#fff}
 nav button[aria-selected=true]::before{content:"● ";color:#4ad3a0}
 .side .sp{flex:1}
 .navh{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#6f8099;padding:18px 12px 6px}
+.ngh{cursor:pointer;padding:10px 12px;border-radius:8px;font-weight:600;color:#c9d3df;display:flex;justify-content:space-between;user-select:none}.ngh:hover{background:#1b2a40;color:#fff}.ngh::after{content:"▾";font-size:12px}.ngrp.closed .ngh::after{content:"▸"}.ngb{display:flex;flex-direction:column;gap:4px;padding-left:12px}.ngrp.closed .ngb{display:none}.ngrp{display:flex;flex-direction:column;gap:4px}
 nav.soon button{font-weight:500;color:#8a98ab;padding:7px 12px;font-size:13px}
 nav.soon button::before{content:"· "}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
@@ -230,11 +231,13 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="roster">Roster</button>
     <button role="tab" data-v="train">Training</button>
     <button role="tab" data-v="safety">Safety</button>
-    <button role="tab" data-v="kpi">KPIs</button>
-    <button role="tab" data-v="quality">Quality</button>
-    <button role="tab" data-v="floor">Floor map</button>
+    <div class="ngrp" id="stGrp"><div class="ngh" id="stGrpH" role="button" tabindex="0" aria-expanded="true">Stations</div><div class="ngb">
+    <button role="tab" data-v="kpi">Scanning</button>
     <button role="tab" data-v="cut">Cutting</button>
     <button role="tab" data-v="inv">Inventory</button>
+    </div></div>
+    <button role="tab" data-v="quality">Quality</button>
+    <button role="tab" data-v="floor">Floor map</button>
     <button role="tab" data-v="plan">Planner</button>
     <button role="tab" data-v="pal">Pallets</button>
     <button role="tab" data-v="pro">Productivity</button>
@@ -637,7 +640,7 @@ tr.off td{opacity:.6}
 #v-kpi td.nm,#v-kpi th.nm{position:sticky;left:0;z-index:1;background:var(--card);white-space:nowrap}#v-kpi th.nm{z-index:2}#v-kpi td.nm{font-weight:600}
 #v-kpi .av{background:var(--bg);font-weight:700}
 </style>
-    <div class="hd"><h1>KPIs<small id="kSub"></small></h1>
+    <div class="hd"><h1>Scanning<small id="kSub"></small></h1>
       <div class="seg" id="kMode"><button type="button" data-m="avg" aria-pressed="true">Averages</button><button type="button" data-m="day" aria-pressed="false">Day by day</button></div></div>
     <div class="bar">
       <label>From<input type="date" id="kFrom"></label>
@@ -825,7 +828,8 @@ const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?'
 
 // ---------- tabs
 const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}if(v=='plan')plLoad();if(v=='pal')palLoad();if(v=='pro')proLoad()};
+let STGRP=null;const view=v=>{const nv=NAVOF[v]||v;if(STGRP&&['kpi','cut','inv'].includes(nv)&&$('#stGrp').classList.contains('closed'))STGRP(false);$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}if(v=='plan')plLoad();if(v=='pal')palLoad();if(v=='pro')proLoad()};
+{const g=$('#stGrp'),h=$('#stGrpH'),set=c=>{g.classList.toggle('closed',c);h.setAttribute('aria-expanded',!c);try{localStorage.setItem('stGrp',c?'1':'0')}catch(e){}};try{if(localStorage.getItem('stGrp')=='1')set(true)}catch(e){}h.onclick=()=>set(!g.classList.contains('closed'));h.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();h.click()}};STGRP=set}
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','pal','pro','soon'].includes(v)&&v!='soon')view(v)});
@@ -1173,7 +1177,7 @@ async function runKpi(){if(!db)return;let from=$('#kFrom').value,to=$('#kTo').va
       un[date]=Object.values(res.u).reduce((n,o)=>n+o.n,0);
       for(const [k,v] of Object.entries(res.r))(by[k]=by[k]||[]).push({d:date,v:{...v,b:v.pb+v.hb+v.eb+(v.ab||0)}})}
     KP={from,to,ds,by,un};renderKpi()}
-  catch(e){if(run==kRun){$('#kSum').textContent='';show('Could not load KPIs: '+e.message)}}}
+  catch(e){if(run==kRun){$('#kSum').textContent='';show('Could not load scanning: '+e.message)}}}
 function kRowsNow(){const q=$('#kQ').value.trim().toLowerCase(),only=KP.ds.length==1&&KP.ds[0]==today;
   const all=Object.entries(KP.by).map(([k,recs])=>({k,name:nm(k),sh:(EMP[k]||{}).shift||'',recs,day:Object.fromEntries(recs.map(r=>[r.d,kCalc([r])])),done:recs.filter(r=>only||r.d!=today)}))
     .filter(r=>(!SHIFT||r.sh==SHIFT)&&(!q||r.name.toLowerCase().includes(q))).map(r=>({...r,...kCalc(r.done)}));
@@ -1201,7 +1205,7 @@ $('#kXls').onclick=async()=>{if(!KP)return show('Nothing to export yet.');await 
   const aoa=[['Employee','Shift',...KCOL.map(c=>c[1])]].concat(rows.map(r=>[r.name,r.sh,r.days,r.b,r.pg,rd(r.bph),rd(r.pph),rd(r.bpd),rd(r.ppd),rd(r.fp)]));
   const det=[['Date','Employee','Shift','Station','Books','Pages','Hours','Books / hr','Pages / hr','QC fails','QC pass %']];rows.forEach(r=>r.recs.forEach(x=>{const c=kCalc([x]);det.push([x.d,r.name,r.sh,x.v.st,c.b,c.pg,rd(c.m/60,2),rd(c.bph),rd(c.pph),c.f,rd(c.fp)])}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Averages');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily numbers');
-  save(`KPIs ${KP.from} to ${KP.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+  save(`Scanning ${KP.from} to ${KP.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 
 // ---------- STAFFING
 let ST=null;
