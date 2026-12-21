@@ -25,6 +25,9 @@ window._pstat='running';window._gz='';
  // Cutting and inventory (indexing) by login: every book cut or inventoried since the day before `from` (late syncs land in
  // the next day's pull, since syncing updates ModifyDate). [c|i, project, barcode, login, UTC time, cutting error 0/1]
  const evFrom=new Date(Date.parse(from+'T00:00:00Z')-864e5).toISOString().slice(0,10),ev=[],evSeen=new Set();
+ // pallets: books indexed / cut / scanned per work day (4 AM Central), for the Pallets and Productivity pages
+ const PLD={},wdOf=s=>new Date(Date.parse(s.slice(0,19)+'Z')-10*3600e3).toISOString().slice(0,10),plSeen=new Set();
+ const plAdd=(pl,P,k,t)=>{if(!pl||!t||t<evFrom||!/^((PR|HB|EG)-TXCA-\d{4}|TXCA-\d{4})$/.test(pl))return;const o=PLD[pl]||(PLD[pl]={p:P,d:{}}),d=wdOf(t),x=o.d[d]||(o.d[d]=[0,0,0]);x[k]++};
  // Central Scan Trace: Hubble 46/1720/1700, Press 51/1242/1250, Egret 60/1555/1562
  // Alpha: dashboard 48, trace 1133/1191, QC Rejection Report 1173/1183 (TXCA)
  for(const [P,dash,dc,card,rej] of [['H',46,1720,1700,rejH],['P',51,1242,1250,null],['E',60,1555,1562,rejE],['A',48,1133,1191,rejA]]){
@@ -32,6 +35,7 @@ window._pstat='running';window._gz='';
   if(objs.length&&!('Scan Time' in objs[0]))throw new Error(P+' trace has no Scan Time column (session expired?)');
   cnt[P]=0;
   for(const r of objs){const st=r['Scan Station']||'',t=r['Scan Time']||'',bc=r['Arc Barcode ID']||'';
+   if(bc&&!plSeen.has(P+bc)){plSeen.add(P+bc);const pl=(r['Pallet Number']||'').trim();plAdd(pl,P,0,r['Current Date Time']);plAdd(pl,P,1,r['Cut Date Time']);if(/TXCA/i.test(st))plAdd(pl,P,2,t)}
    if(bc){const cu=(r['Cut User']||'').trim().toUpperCase(),ct=r['Cut Date Time']||'',iu=(r['User Name']||'').trim().toUpperCase(),it=r['Current Date Time']||'';
     const cerr=/cut/i.test(r['Qc Book Status']||'')||!!(rej&&rej.has(bc)&&/cut/i.test(rej.get(bc).QC_BOOK_STATUS||''));
     if(cu&&ct>=evFrom&&!evSeen.has('c'+P+bc)){evSeen.add('c'+P+bc);ev.push(['c',P,bc,cu,ct.slice(0,16),cerr?1:0])}
@@ -53,7 +57,7 @@ window._pstat='running';window._gz='';
   if(ii>=0&&pi>=0){const pm={};let p=nl+1;while(p<man.length){let e=man.indexOf('\n',p);if(e<0)e=man.length;const line=man.slice(p,e);p=e+1;const f=line.indexOf('"')>=0?splitLine(line):line.split(',');if(byIsbn[f[ii]]){const v=parseFloat(f[pi]);if(!isNaN(v))(pm[f[ii]]=pm[f[ii]]||[]).push(v)}}
    for(const k in pm){const a=pm[k].sort((x,y)=>x-y);const med=a[Math.floor((a.length-1)/2)];for(const i of byIsbn[k]){rows[i][5]=med;priced++}}}}
  const base=Math.floor(Date.parse(from+'T00:00:00Z')/60000);
- const txt=from+'\n'+rows.map(r=>[r[0],r[1],Math.floor(Date.parse(r[2]+':00Z')/60000)-base,r[3],r[4],r[5]||''].join(',')).join('\n')+'\n#QC\n'+JSON.stringify(qcList)+'\n#CI\n'+JSON.stringify(ev)+'\n#PG\n'+JSON.stringify(prog);
+ const txt=from+'\n'+rows.map(r=>[r[0],r[1],Math.floor(Date.parse(r[2]+':00Z')/60000)-base,r[3],r[4],r[5]||''].join(',')).join('\n')+'\n#QC\n'+JSON.stringify(qcList)+'\n#CI\n'+JSON.stringify(ev)+'\n#PG\n'+JSON.stringify(prog)+'\n#PL\n'+JSON.stringify(PLD);
  const gz=await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
  let b='';const u=new Uint8Array(gz);for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));window._gz=btoa(b);
  window._pstat='done rows '+rows.length+' '+JSON.stringify(cnt)+' cut/inv '+ev.length+' priced '+priced+' rejH '+rejH.size+' rejE '+rejE.size+' b64 '+window._gz.length;

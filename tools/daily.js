@@ -64,6 +64,22 @@ for (const d of dates) {
 // AI Scanning totals for TXCA per project [received, cut, scanned, uploaded, images], kept per day (latest pull wins) for the Planner
 if (t.prog && Object.keys(t.prog).length) { const f = 'data/prog.json', pg = rd(f); pg[today] = { date: today, at: new Date().toISOString(), p: t.prog }; wr(f, pg);
   out.push('AI Scanning totals: ' + Object.entries(t.prog).map(([p, v]) => p + ' received ' + v[0] + ' scanned ' + v[2]).join(', ')); }
+// Pallets: books indexed / cut / scanned per pallet per work day -> data/pal.json {pallet:{k, p, n, ship, sorted, sh, d:{date:[i,c,s]}}}.
+// Today's counts replace what's there (the pull sees every book touched today); the day before only goes up (late syncs).
+if (t.pal && Object.keys(t.pal).length) { const f = 'data/pal.json', pal = rd(f); let n = 0;
+  for (const [k, v] of Object.entries(t.pal)) { const o = pal[k] || (pal[k] = { k, p: v.p, n: 0, d: {} }); o.d = o.d || {};
+    for (const [d, x] of Object.entries(v.d)) { if (d > today) continue; const old = o.d[d] || [0, 0, 0]; o.d[d] = d == today ? x : x.map((v2, i) => Math.max(v2, old[i])); }
+    o.n = Math.max(o.n || 0, Object.values(o.d).reduce((a, x) => a + x[0], 0)); n++; }
+  wr(f, pal); out.push('Pallets updated: ' + n); }
+// Index / cut per day with the logins that did it -> data/phist.json {date:{a:{i:{P:[books,[logins]]}, c:{...}}}} (the Productivity page)
+if (t.ci && t.ci.length) { const f = 'data/phist.json', ph = rd(f), D = {};
+  for (const [k, p, bc, login, utc] of t.ci) { const u = new Date(utc + ':00Z'), w = new Date(u.getTime() - 4 * 3600e3);
+    const wd = w.getFullYear() + '-' + String(w.getMonth() + 1).padStart(2, '0') + '-' + String(w.getDate()).padStart(2, '0'); if (wd > today) continue;
+    const y = D[wd] || (D[wd] = { i: {}, c: {} }), z = y[k == 'c' ? 'c' : 'i'], q = z[p] || (z[p] = [0, new Set()]); q[0]++; q[1].add(login); }
+  for (const [d, y] of Object.entries(D)) { const e = ph[d] || (ph[d] = {}), old = e.a || { i: {}, c: {} };
+    const conv = (z, o) => Object.fromEntries(Object.entries(z).map(([p, [n, s]]) => { const was = (o || {})[p]; return [p, d == today || !was || n >= was[0] ? [n, [...s]] : was]; }));
+    e.a = { i: { ...old.i, ...conv(y.i, old.i) }, c: { ...old.c, ...conv(y.c, old.c) } }; }
+  wr(f, ph); }
 const CI_START = '2026-12-17';   // cutting & inventory tracking starts here (earlier days are not loaded)
 if (t.ci && t.ci.length) {
   const byDay = {};

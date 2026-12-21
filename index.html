@@ -59,7 +59,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='swk'?'data/walk.json':col=='nqc'?'data/notqc.json':col=='lgn'?'data/logins.json':col=='pln'?'data/plan.json':col=='prg'?'data/prog.json':col=='trc'?'data/trc/'+id+'.json':col=='ci'?'data/ci/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='swk'?'data/walk.json':col=='nqc'?'data/notqc.json':col=='lgn'?'data/logins.json':col=='pln'?'data/plan.json':col=='pal'?'data/pal.json':col=='phi'?'data/phist.json':col=='prg'?'data/prog.json':col=='trc'?'data/trc/'+id+'.json':col=='ci'?'data/ci/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -84,7 +84,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr'||col=='swk'||col=='nqc'||col=='lgn'||col=='pln'||col=='prg')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr'||col=='swk'||col=='nqc'||col=='lgn'||col=='pln'||col=='prg'||col=='pal'||col=='phi')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -236,6 +236,8 @@ dialog h2{margin:0 0 4px;font-size:20px}
     <button role="tab" data-v="cut">Cutting</button>
     <button role="tab" data-v="inv">Inventory</button>
     <button role="tab" data-v="plan">Planner</button>
+    <button role="tab" data-v="pal">Pallets</button>
+    <button role="tab" data-v="pro">Productivity</button>
     <button role="tab" data-v="report">Reports</button>
   </nav>
   <div class="navh">Coming soon</div>
@@ -506,6 +508,43 @@ tr.off td{opacity:.6}
     <h2>Suggestions</h2>
     <ul class="tips" id="plTips"></ul>
     <p class="note" id="plSrc" hidden></p><div id="plVerdict" hidden></div>
+  </section>
+
+  <section id="v-pal" class="panel hidden">
+<style>
+#v-pal .chip,#v-pro .chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+#v-pal .s0{background:#eef1f5;color:#4a5563}#v-pal .s1{background:#fff3d6;color:#7a4f00}#v-pal .s2{background:#e8e3ff;color:#4b2fa8}#v-pal .s3{background:#dbeafe;color:#1e3a8a}#v-pal .s4{background:#e6f5ec;color:#14532d}
+#v-pal .pj,#v-pro .pj{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#v-pal tr.shp td{background:light-dark(#f6f8fb,#1c2535);font-weight:700;font-size:13px}
+#v-pal input.ship{font:inherit;font-size:13px;padding:4px 6px;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;width:220px}#v-pal input.ship:hover,#v-pal input.ship:focus{border-color:var(--line,#d5dbe3);background:var(--card,#fff)}
+#v-pal .fun td{text-align:center}#v-pal .fun td b{font-size:18px;display:block}#v-pal .fun td small{color:var(--mute,#6B7785)}
+#v-pal .pbar{display:inline-block;width:80px;height:8px;border-radius:4px;background:light-dark(#e6ebf2,#24324a);vertical-align:middle;overflow:hidden;margin-right:6px}#v-pal .pbar i{display:block;height:100%;background:#2fae66}
+</style>
+    <div class="hd"><h1>Pallets</h1><button class="btn dl" id="palXls">Export to Excel</button></div>
+    <div class="bar">
+      <label>Project<select id="palProj"><option value="">All</option><option value="A">Alpha</option><option value="H">Hubble</option><option value="P">Press</option><option value="E">Egret</option></select></label>
+      <label>Stage<select id="palStage"><option value="open">Not done</option><option value="">All</option><option value="0">Waiting to cut</option><option value="1">Cutting</option><option value="2">Waiting to scan</option><option value="3">Scanning</option><option value="4">Done</option></select></label>
+      <label>Search<input id="palQ" placeholder="Pallet or shipment" style="width:180px"></label>
+    </div>
+    <div class="scroll"><table class="fun"><thead><tr><th style="text-align:left">Project</th><th>Waiting to cut</th><th>Cutting</th><th>Waiting to scan</th><th>Scanning</th><th>Done</th></tr></thead><tbody id="palFun"></tbody></table></div>
+    <div class="scroll" style="margin-top:14px"><table><thead><tr><th>Pallet</th><th>Shipment</th><th class="n">Books</th><th>Stage</th><th>Indexed</th><th>Cut</th><th>Scanned</th><th class="n">Scanned books</th></tr></thead><tbody id="palRows"></tbody></table></div>
+  </section>
+  <section id="v-pro" class="panel hidden">
+<style>
+#v-pro .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:8px 0 14px}#v-pro .grid3>div{border-radius:12px;padding:12px 14px;background:var(--card,#fff);border:1px solid var(--line,#e3e8ef)}
+#v-pro .grid3 h3{margin:0 0 6px;font-size:14px}#v-pro .grid3 b{font-size:24px}#v-pro .grid3 span{display:block;font-size:12px;color:var(--mute,#6B7785)}
+#v-pro .grid3 .row{display:flex;gap:18px}#v-pro td.g{border-left:2px solid var(--line,#e3e8ef)}
+#v-pro svg text{font:11px system-ui,sans-serif;fill:var(--mute,#6B7785)}
+@media (max-width:800px){#v-pro .grid3{grid-template-columns:1fr}}
+</style>
+    <div class="hd"><h1>Productivity</h1><button class="btn dl" id="proXls">Export to Excel</button></div>
+    <div class="bar">
+      <label>From<input type="date" id="proFrom"></label><label>To<input type="date" id="proTo"></label>
+      <label>Project<select id="proProj"><option value="">All</option><option value="A">Alpha</option><option value="H">Hubble</option><option value="P">Press</option><option value="E">Egret</option></select></label>
+    </div>
+    <div class="grid3" id="proSum"></div>
+    <div id="proChart"></div>
+    <div class="scroll"><table><thead><tr><th>Day</th><th class="n">Indexed</th><th class="n">People</th><th class="n">Per person</th><th class="n g">Cut</th><th class="n">People</th><th class="n">Per person</th><th class="n g">Scanned</th><th class="n">People</th><th class="n">Per person</th></tr></thead><tbody id="proRows"></tbody></table></div>
   </section>
 
   <section id="v-soon" class="panel hidden">
@@ -786,10 +825,10 @@ const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?'
 
 // ---------- tabs
 const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}if(v=='plan')plLoad()};
+const view=v=>{const nv=NAVOF[v]||v;$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}if(v=='plan')plLoad();if(v=='pal')palLoad();if(v=='pro')proLoad()};
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','pal','pro','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1598,6 +1637,70 @@ $('#plXls').onclick=async()=>{if(!PL||!PLK)return;await loadXLSX();const C=plCal
   XLSX.utils.book_append_sheet(wb,A([['Project','Books left','Pages left','Finish by','Books / day','Pages / day','Books / hr','Scanners needed','Scanners','Done by (plan)','Done by (recent pace)']].concat(C.P.map(x=>[PLN[x.k],Math.round(x.left),Math.round(x.left*x.ppb),x.dueK||'',x.perDay!=null?Math.round(x.perDay):'',x.perDay!=null?Math.round(x.perDay*x.ppb):'',+x.rate.toFixed(1),x.need!=null?Math.ceil(x.need):'',x.alloc,x.finish||'',x.finishPace||'']))),'Projects');
   const O=plOptions(C);XLSX.utils.book_append_sheet(wb,A([['Option','Scanners / shift','Overtime hrs','Work days','Books / day','Likely finish','Safe finish','Chance']].concat(O.map(r=>[r.name,+r.c.S.toFixed(1),r.c.ot||0,+r.c.days.toFixed(1),Math.round(r.c.capDay),r.c.p50||'',r.c.p85||'',r.c.chance==null?'':Math.round(r.c.chance)+'%']))),'Options');
   save('Production plan '+today+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+// ---------- PALLETS: every pallet's way through indexing, cutting and scanning
+// data/pal.json {pallet:{k, p, n (books indexed), ship, sorted, sh:[indexed, cut, scanned] dates from the old tracking sheet, d:{date:[indexed, cut, scanned]}}}
+const PPN={A:'Alpha',H:'Hubble',P:'Press',E:'Egret'},PPC={A:'#9b7bea',H:'#4f8fe8',P:'#e86a92',E:'#d4a514'},STG=['Waiting to cut','Cutting','Waiting to scan','Scanning','Done'];
+let PAL={},palUn=null;
+const palMD=d=>d?(+d.slice(5,7))+'/'+(+d.slice(8)):'';
+function palInfo(o){const ds=Object.keys(o.d||{}).sort(),sum=k=>ds.reduce((a,d)=>a+(o.d[d][k]||0),0),span=k=>{const x=ds.filter(d=>o.d[d][k]);return x.length?[x[0],x[x.length-1]]:null};
+  const idx=sum(0),cut=sum(1),scn=sum(2),T=o.sorted||Math.max(o.n||0,idx)||0,sh=o.sh||['','',''];
+  const I=span(0),C=span(1),S=span(2);
+  let st;if((T&&scn>=T*.97)||(!scn&&sh[2]))st=4;else if(scn>0)st=3;else if((T&&cut>=T*.97)||(!cut&&sh[1]))st=2;else if(cut>0)st=1;else st=0;
+  const fmt=(a,b)=>a?(a==b||!b?palMD(a):palMD(a)+' – '+palMD(b)):'';
+  return {T,idx,cut,scn,st,iD:I?fmt(I[0],I[1]):palMD(sh[0]),cD:C?fmt(C[0],C[1]):palMD(sh[1]),sD:S?fmt(S[0],S[1]):palMD(sh[2]),scnShow:scn||(st==4&&sh[2]?T:0)}}
+function palLoad(){if(!db)return;if(!palUn)palUn=db.collection('pal').onSnapshot(q=>{PAL={};q.docs.forEach(d=>PAL[d.id]=d.data());palRender()},e=>show('Could not load pallets: '+e.message));else palRender()}
+function palRender(){const pj=$('#palProj').value,sf=$('#palStage').value,q=$('#palQ').value.trim().toLowerCase();
+  // stray old pallets with a handful of books touched are left out
+  const all=Object.values(PAL).map(o=>({o,...palInfo(o)})).filter(x=>x.o.sh||x.o.ship||Math.max(x.idx,x.cut,x.scn)>=50);
+  // funnel: pallets and books at each stage, per project
+  const fun={};for(const x of all){const f=fun[x.o.p]||(fun[x.o.p]=STG.map(()=>[0,0]));f[x.st][0]++;f[x.st][1]+=Math.max(0,x.T-(x.st>=3?x.scn:0))}
+  $('#palFun').innerHTML=['A','H','P','E'].filter(k=>fun[k]&&(!pj||pj==k)).map(k=>`<tr><td style="text-align:left"><span class="pj" style="background:${PPC[k]}"></span><b style="display:inline;font-size:14px">${PPN[k]}</b></td>${fun[k].map((v,i)=>`<td><b>${v[0]}</b><small>${i==4?'pallets':v[1].toLocaleString()+' books'}</small></td>`).join('')}</tr>`).join('');
+  let rows=all.filter(x=>(!pj||x.o.p==pj)&&(sf===''||(sf=='open'?x.st<4:x.st==+sf))&&(!q||x.o.k.toLowerCase().includes(q)||(x.o.ship||'').toLowerCase().includes(q)));
+  rows.sort((a,b)=>a.o.p<b.o.p?-1:a.o.p>b.o.p?1:a.o.k<b.o.k?1:-1);
+  const dis=canWrite?'':' disabled';let h='',lastShip=null,lastP=null;
+  for(const x of rows){const s=x.o.ship||'';if(x.o.p!==lastP||s!==lastShip){if(s){const g=rows.filter(y=>y.o.p==x.o.p&&(y.o.ship||'')==s);h+=`<tr class="shp"><td colspan="8">${esc(s)} · ${g.length} pallet${g.length==1?'':'s'} · ${g.reduce((a,y)=>a+y.T,0).toLocaleString()} books</td></tr>`}lastShip=s;lastP=x.o.p}
+    const pct=x.T?Math.min(100,100*x.scnShow/x.T):0;
+    h+=`<tr data-k="${esc(x.o.k)}"><td><span class="pj" style="background:${PPC[x.o.p]}"></span><b>${esc(x.o.k)}</b></td><td><input class="ship" value="${esc(s)}" placeholder="${canWrite?'Add shipment':''}"${dis}></td><td class="n">${x.T?x.T.toLocaleString():'—'}</td>
+      <td><span class="chip s${x.st}">${STG[x.st]}</span></td><td>${x.iD}</td><td>${x.cD}</td><td>${x.sD}</td><td class="n"><span class="pbar"><i style="width:${pct}%"></i></span>${x.scnShow.toLocaleString()}</td></tr>`}
+  $('#palRows').innerHTML=h||'<tr><td colspan="8" class="dim">No pallets.</td></tr>'}
+['palProj','palStage','palQ'].forEach(i=>$('#'+i).addEventListener('input',palRender));
+// shipment typed on a pallet; it also fills the pallets after it (same project) that have no shipment yet, until one does
+$('#palRows').addEventListener('change',async e=>{const t=e.target.closest('input.ship');if(!t||!canWrite)return;const k=t.closest('tr').dataset.k,o=PAL[k],v=t.value.trim();
+  try{await db.doc('pal/'+k).update({ship:v});o.ship=v;
+    const nxt=Object.values(PAL).filter(x=>x.p==o.p&&x.k>k).sort((a,b)=>a.k<b.k?-1:1);let n=0;
+    if(v)for(const x of nxt){if(x.ship)break;await db.doc('pal/'+x.k).update({ship:v});x.ship=v;n++}
+    palRender();show(k+(n?' and the next '+n+' pallets':'')+': '+(v||'no shipment'),true)}catch(er){show('Could not save: '+er.message)}});
+$('#palXls').onclick=async()=>{await loadXLSX();const rows=Object.values(PAL).map(o=>({o,...palInfo(o)})).sort((a,b)=>a.o.p<b.o.p?-1:a.o.p>b.o.p?1:a.o.k<b.o.k?-1:1);
+  const aoa=[['Project','Pallet','Shipment','Books','Stage','Indexed','Cut','Scanned','Books indexed','Books cut','Books scanned']].concat(rows.map(x=>[PPN[x.o.p],x.o.k,x.o.ship||'',x.T,STG[x.st],x.iD,x.cD,x.sD,x.idx,x.cut,x.scnShow]));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Pallets');save('Pallets '+today+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
+// ---------- PRODUCTIVITY: books indexed, cut and scanned per day, with people and books per person
+// data/phist.json {date:{i:[books,people], c:[..], s:[..] (the old tracking sheet, through Nov), a:{i:{P:[books,[logins]]}, c:{...}} (AI Scanning, from Dec)}}
+// Scanning from Dec comes from production (data/prod): books and the people who scanned
+let PRO=null;
+async function proLoad(){if(!db)return;if(!$('#proFrom').value){$('#proFrom').value=addDays(today,-13);$('#proTo').value=today}
+  const from=$('#proFrom').value,to=$('#proTo').value;if(!from||!to||from>to)return;
+  try{const [ph,prods]=await Promise.all([db.collection('phi').get(),prodRange(from,to)]);const H={};ph.docs.forEach(d=>H[d.id]=d.data());
+    PRO={from,to,H,prod:Object.fromEntries(prods.filter(p=>p&&p.r).map(p=>[p.date,p]))};proRender()}catch(e){show('Could not load productivity: '+e.message)}}
+function proDays(){const {from,to,H,prod}=PRO,pj=$('#proProj').value,F={A:'ab',H:'hb',P:'pb',E:'eb'},out=[];
+  for(let d=from;d<=to;d=addDays(d,1)){const h=H[d]||{},p=prod[d],r={d};
+    const auto=(z)=>{if(!z)return null;let n=0;const u=new Set();for(const [k,[b,l]] of Object.entries(z)){if(pj&&k!=pj)continue;n+=b;(l||[]).forEach(x=>u.add(x))}return n?[n,u.size||null]:null};
+    if(h.a){r.i=auto(h.a.i);r.c=auto(h.a.c)}else if(!pj){r.i=h.i||null;r.c=h.c||null}
+    if(p){let n=0,ppl=0;for(const v of Object.values(p.r)){const b=pj?(v[F[pj]]||0):(v.pb||0)+(v.hb||0)+(v.eb||0)+(v.ab||0);if(b){n+=b;ppl++}}r.s=n?[n,ppl]:null}else if(!pj&&h.s)r.s=h.s;
+    if(r.i||r.c||r.s)out.push(r)}return out}
+function proRender(){if(!PRO)return;const D=proDays(),f=n=>n==null?'—':Math.round(n).toLocaleString(),pp=x=>x&&x[1]?x[0]/x[1]:null;
+  const tot=k=>{let b=0,p=0,n=0;for(const r of D)if(r[k]){b+=r[k][0];if(r[k][1]){p+=r[k][1];n++}}return {b,days:D.filter(r=>r[k]).length,avgB:D.filter(r=>r[k]).length?b/D.filter(r=>r[k]).length:0,avgP:n?p/n:null,per:p?D.filter(r=>r[k]&&r[k][1]).reduce((a,r)=>a+r[k][0],0)/p:null}};
+  $('#proSum').innerHTML=[['i','Indexing'],['c','Cutting'],['s','Scanning']].map(([k,t])=>{const x=tot(k);return `<div><h3>${t}</h3><div class="row"><div><b>${f(x.avgB)}</b><span>books / day</span></div><div><b>${x.avgP==null?'—':x.avgP.toFixed(1)}</b><span>people / day</span></div><div><b>${f(x.per)}</b><span>books / person</span></div></div></div>`}).join('');
+  const C={i:'#2fae66',c:'#d69e2e',s:'#4f8fe8'},W=900,Hh=220,L=44,mx=Math.max(1,...D.flatMap(r=>['i','c','s'].map(k=>r[k]?r[k][0]:0)))*1.1,n=D.length,X=i=>L+(W-L-14)*(n<2?.5:i/(n-1)),Y=v=>Hh-26-(Hh-40)*v/mx;
+  let g='';for(let i=0;i<=4;i++){const v=mx*i/4;g+=`<line x1="${L}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".08"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v>=1000?(v/1000).toFixed(1)+'k':Math.round(v)}</text>`}
+  D.forEach((r,i)=>{if(n<=16||i%Math.ceil(n/16)==0)g+=`<text x="${X(i)}" y="${Hh-8}" text-anchor="middle">${+r.d.slice(5,7)}/${+r.d.slice(8)}</text>`});
+  for(const k of ['i','c','s']){const pts=D.map((r,i)=>r[k]?[X(i),Y(r[k][0])]:null).filter(Boolean);if(!pts.length)continue;g+=`<path d="${pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')}" stroke="${C[k]}" stroke-width="2.5" fill="none"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${C[k]}"/>`).join('')}
+  $('#proChart').innerHTML=n?`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">${g}</svg><div style="display:flex;gap:16px;font-size:12px;color:var(--mute,#6B7785);margin:0 0 10px"><span><span class="pj" style="background:${C.i}"></span>Indexed</span><span><span class="pj" style="background:${C.c}"></span>Cut</span><span><span class="pj" style="background:${C.s}"></span>Scanned</span></div>`:'';
+  const cell=(x,cls)=>`<td class="n${cls||''}">${x?f(x[0]):'—'}</td><td class="n">${x&&x[1]?x[1]:'—'}</td><td class="n">${x&&x[1]?f(pp(x)):'—'}</td>`;
+  $('#proRows').innerHTML=D.slice().reverse().map(r=>`<tr><td>${new Date(r.d+'T12:00:00').toLocaleDateString([],{weekday:'short',month:'numeric',day:'numeric'})}</td>${cell(r.i)}${cell(r.c,' g')}${cell(r.s,' g')}</tr>`).join('')||'<tr><td colspan="10" class="dim">No numbers in these days.</td></tr>'}
+['proFrom','proTo'].forEach(i=>$('#'+i).addEventListener('change',proLoad));$('#proProj').addEventListener('input',proRender);
+$('#proXls').onclick=async()=>{if(!PRO)return;await loadXLSX();const D=proDays(),c=x=>x?[x[0],x[1]||'',x[1]?Math.round(x[0]/x[1]):'']:['','',''];
+  const aoa=[['Day','Indexed','People','Per person','Cut','People','Per person','Scanned','People','Per person']].concat(D.map(r=>[r.d,...c(r.i),...c(r.c),...c(r.s)]));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Productivity');save('Productivity '+PRO.from+' to '+PRO.to+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 // ---------- FLOOR MAP (where every scanner sits; layout in data/floor.json, from Scan_Floor_Layout.xlsx)
 // layout: [station, row, column] on an 18-column grid (spreadsheet columns A-R); each scanner is 2 rows tall
 const FLR_DEFAULT=[[577,2,3],[576,2,5],[575,2,7],[572,2,9],[569,2,11],[563,2,13],[562,2,15],
@@ -1882,6 +1985,7 @@ window.arcDescribe=(col,id,b,a)=>{const nm=k=>EMP[k]?EMP[k].name:k;
     const f=Object.keys({...b,...a}).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>k+' '+(b[k]??'—')+' → '+(a[k]??'—'));return 'Roster: '+a.name+(f.length?' · '+f.join(', '):'')}
   if(col=='usr'){if(!b)return 'Users: added '+a.name+' ('+ROLE[a.role]+')';const f=[];if(a.role!==b.role)f.push('role '+ROLE[b.role]+' → '+ROLE[a.role]);if(a.pin!==b.pin)f.push('PIN changed');if(a.active!==b.active)f.push(a.active===false?'turned off':'turned on');return 'Users: '+a.name+(f.length?' · '+f.join(', '):'')}
   if(col=='pln')return 'Planner settings';
+  if(col=='pal')return 'Pallet '+((a||b).k)+': shipment '+((a&&a.ship)||'—');
   if(col=='lgn'){const r=a||b;return 'Logins: '+r.k+(a?' is usually '+nm(a.emp):' has no usual person')}
   if(col=='flr')return 'Floor map: layout updated ('+((a||{}).s||[]).length+' scanners)';
   if(col=='nqc'){const r=a||b;return 'Quality: '+r.k+(a?' flagged as not an error':' counted as an error again')}
@@ -1926,7 +2030,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','pal','pro','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>
