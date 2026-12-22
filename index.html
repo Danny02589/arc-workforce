@@ -403,7 +403,7 @@ tr.off td{opacity:.6}
   </section>
 
   <section id="v-quality" class="panel hidden">
-    <div class="hd"><h1>Quality</h1></div>
+    <div class="hd"><h1>Quality</h1><button class="btn pri" id="qSigGo">Six Sigma</button></div>
     <div class="bar">
       <label>Day<input type="date" id="qDay"></label>
       <label>Shift<select id="qShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
@@ -412,19 +412,24 @@ tr.off td{opacity:.6}
       <button class="btn dl" id="qXls">Export to Excel</button>
     </div>
     <div class="stats" id="qStats"></div>
-    <style>
-    #qSig .tier{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
-    #qSig .t0{background:light-dark(#fde2e1,#4a1d1d);color:light-dark(#9b1c1c,#ffb4b0)}#qSig .t1{background:light-dark(#fff3d6,#4a3a12);color:light-dark(#7a4f00,#ffd98a)}#qSig .t2{background:light-dark(#e6f5ec,#183a26);color:light-dark(#14532d,#9de2b5)}#qSig .t3{background:light-dark(#e8e3ff,#33295e);color:light-dark(#4b2fa8,#cfc3ff)}
-    #qSig .sg{display:flex;align-items:center;gap:12px;margin:18px 0 8px}#qSig .sg h2{margin:0;font-size:18px}
-    #qSig .goals{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
-    </style>
-    <div id="qSig" class="hidden">
-      <div class="sg"><h2>Six Sigma</h2></div>
-      <div class="stats" id="qSigStats"></div>
-      <div class="goals"><span class="tier t0">Below 99.321% · Corrective action</span><span class="tier t1">99.321–99.654% · Minimum</span><span class="tier t2">99.655–99.899% · Goal</span><span class="tier t3">99.900%+ · Excellence</span></div>
-      <div class="sg"><h2>QC errors</h2></div>
-    </div>
     <div class="scroll"><table class="qct"><thead><tr><th title="Rescanned and back in the same box">Rescanned</th><th title="Not the scanner's error: taken off the counts">Not an error</th><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanner</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
+  </section>
+  <section id="v-sig" class="panel hidden">
+    <style>
+    #v-sig .tier{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+    #v-sig .t0{background:light-dark(#fde2e1,#4a1d1d);color:light-dark(#9b1c1c,#ffb4b0)}#v-sig .t1{background:light-dark(#fff3d6,#4a3a12);color:light-dark(#7a4f00,#ffd98a)}#v-sig .t2{background:light-dark(#e6f5ec,#183a26);color:light-dark(#14532d,#9de2b5)}#v-sig .t3{background:light-dark(#e8e3ff,#33295e);color:light-dark(#4b2fa8,#cfc3ff)}
+    #v-sig .goals{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}#v-sig .stats .tier{font-size:14px}
+    </style>
+    <div class="hd"><h1>Six Sigma</h1><div style="display:flex;gap:8px"><button class="btn" id="sgBack">Back to Quality</button><button class="btn dl" id="sgXls">Export to Excel</button></div></div>
+    <div class="bar">
+      <label>From<input type="date" id="sgFrom"></label>
+      <label>To<input type="date" id="sgTo"></label>
+      <label>Shift<select id="sgShift"><option value="">Both</option><option>1st</option><option>2nd</option></select></label>
+      <label>Project<select id="sgProj"><option value="">All</option><option value="A">Alpha</option><option value="H">Hubble</option><option value="P">Press</option><option value="E">Egret</option></select></label>
+    </div>
+    <div class="stats" id="sgStats"></div>
+    <div class="goals"><span class="tier t0">Below 99.321% · Corrective action</span><span class="tier t1">99.321–99.654% · Minimum</span><span class="tier t2">99.655–99.899% · Goal</span><span class="tier t3">99.900%+ · Excellence</span></div>
+    <div class="scroll"><table><thead><tr><th>Day</th><th class="n">Books</th><th class="n">Defects</th><th class="n">Accuracy</th><th class="n">DPMO</th><th class="n">Sigma</th><th>Status</th></tr></thead><tbody id="sgRows"></tbody></table></div>
   </section>
 
   <section id="v-floor" class="panel hidden">
@@ -876,12 +881,12 @@ let EMP={}, SCH={}, TRN={}, dayDoc={}, dayUnsub=null;
 const show=(t,ok)=>{const m=$('#status');m.textContent=t;m.className='msg'+(ok?' ok':'');clearTimeout(show.t);if(ok)show.t=setTimeout(()=>m.className='msg hidden',4000)};
 
 // ---------- tabs
-const NAVOF={log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
-let STGRP=null;const view=v=>{const nv=NAVOF[v]||v;if(STGRP&&['kpi','cut','inv'].includes(nv)&&$('#stGrp').classList.contains('closed'))STGRP(false);$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}if(v=='plan')plLoad();if(v=='pal')palLoad();if(v=='pro')proLoad()};
+const NAVOF={sig:'quality',log:'report',import:'today',trace:'today',prod:'report',staff:'report'};let SOON='',LASTREP='report';
+let STGRP=null;const view=v=>{const nv=NAVOF[v]||v;if(STGRP&&['kpi','cut','inv'].includes(nv)&&$('#stGrp').classList.contains('closed'))STGRP(false);$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==nv&&(nv!='soon'||b.dataset.t==SOON)));if(v=='soon'){$('#soonT').textContent=SOON;$('#soonB').textContent=SOON+' is a placeholder for now.'}if(['report','prod','staff','log'].includes(v))LASTREP=v;if(v=='log'&&!LOG.length)loadLog();$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!='v-'+(v=='cut'||v=='inv'?'ci':v)));if(location.hash!='#'+v)history.replaceState(null,'','#'+v);if(v=='report'&&!$('#rRows').children.length)runReport();if(v=='prod'&&!$('#pRows').children.length)runProd();if(v=='staff')runStaff();if(v=='kpi')runKpi();if(v=='quality'&&!qUnsub)qLoad();if(v=='floor')fLoad();if(v=='cut'||v=='inv'){CIM=v;ciLoad()}if(v=='plan')plLoad();if(v=='pal')palLoad();if(v=='pro')proLoad();if(v=='sig')sgLoad()};
 {const g=$('#stGrp'),h=$('#stGrpH'),set=c=>{g.classList.toggle('closed',c);h.setAttribute('aria-expanded',!c);try{localStorage.setItem('stGrp',c?'1':'0')}catch(e){}};try{if(localStorage.getItem('stGrp')=='1')set(true)}catch(e){}h.onclick=()=>set(!g.classList.contains('closed'));h.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();h.click()}};STGRP=set}
 $$('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.t)SOON=b.dataset.t;view(b.dataset.v=='report'?LASTREP:b.dataset.v)});
 $$('.rsw button').forEach(b=>b.onclick=()=>view(b.dataset.r));
-addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','pal','pro','soon'].includes(v)&&v!='soon')view(v)});
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','pal','pro','sig','soon'].includes(v)&&v!='soon')view(v)});
 
 // ---------- helpers
 const active=()=>Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
@@ -1413,13 +1418,25 @@ const normInv=p=>{const a=[-39.69683028665376,220.9460984245205,-275.92851044696
   q=p-.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)};
 const sig6=(n,f)=>{if(!n)return null;const acc=1-f/n,dpmo=(1-acc)*1e6,sg=f?normInv(acc)+1.5:null;const t=acc>=.999?3:acc>=.99655?2:acc>=.99321?1:0;
   return {acc,dpmo,sg,t,tl:['Corrective action','Minimum','Goal','Excellence'][t]}};
-// facility-wide only; the section stays hidden (class hidden on #qSig) until Danny says to turn it on
-function renderSigma(){if(!$('#qSigStats'))return;const sh=$('#qShift').value,pj=$('#qProj').value,R=((QTRC&&QTRC.rows)||[]).filter(r=>(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870)));
-  const D=((QTRC&&QTRC.qc)||[]).filter(r=>!NQC[r[3]]&&(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870)));
-  const T={b:R.length,f:D.length},o=sig6(T.b,T.f),f0=n=>Math.round(n).toLocaleString(),pc=a=>(100*a).toFixed(3)+'%',sgT=s=>s?(s.sg==null?'≥6':s.sg.toFixed(2)):'—';
-  $('#qSigStats').innerHTML=[[o?pc(o.acc):'—','Accuracy'],[o?f0(o.dpmo):'—','DPMO'],[sgT(o),'Sigma'],[f0(T.b),'Books'],[f0(T.f),'Defects'],[o?`<span class="tier t${o.t}">${o.tl}</span>`:'—','Status']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
-}
-function renderQuality(){if(!$('#qRows'))return;renderSigma();const L=qList(),all=(QTRC&&QTRC.qc)||[],E=L.filter(r=>!NQC[r[3]]),nx=L.length-E.length;
+// Six Sigma page: whole facility, one row per day (unit = book, defect = QC-failed book not marked "not an error")
+const SGD={};
+async function sgLoad(){const a=$('#sgFrom').value,b=$('#sgTo').value;if(!a||!b||a>b)return;const ds=[];for(let d=a;d<=b&&ds.length<93;d=addDays(d,1))ds.push(d);
+  $('#sgRows').innerHTML='<tr><td colspan="7" class="dim">Loading…</td></tr>';
+  await Promise.all(ds.filter(d=>!(d in SGD)||d==today).map(async d=>{try{const x=await db.doc('trc/'+d).get();SGD[d]=x.exists?x.data():null}catch(e){SGD[d]=null}}));sgRender()}
+function sgDays(){const a=$('#sgFrom').value,b=$('#sgTo').value,sh=$('#sgShift').value,pj=$('#sgProj').value,ok=r=>(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870)),out=[];
+  for(let d=a;d&&b&&d<=b;d=addDays(d,1)){const t=SGD[d];if(!t||!t.rows)continue;const n=t.rows.filter(ok).length;if(!n)continue;const f=(t.qc||[]).filter(r=>!NQC[r[3]]&&ok(r)).length;out.push({d,n,f,s:sig6(n,f)})}return out}
+const sgF0=n=>Math.round(n).toLocaleString(),sgPc=a=>(100*a).toFixed(3)+'%',sgT=s=>s?(s.sg==null?'≥6':s.sg.toFixed(2)):'—';
+function sgRender(){if(!$('#sgRows'))return;const L=sgDays(),N=L.reduce((a,x)=>a+x.n,0),F=L.reduce((a,x)=>a+x.f,0),o=sig6(N,F);
+  $('#sgStats').innerHTML=[[o?sgPc(o.acc):'—','Accuracy'],[o?sgF0(o.dpmo):'—','DPMO'],[sgT(o),'Sigma'],[sgF0(N),'Books'],[sgF0(F),'Defects'],[o?`<span class="tier t${o.t}">${o.tl}</span>`:'—','Status']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+  $('#sgRows').innerHTML=L.slice().reverse().map(x=>`<tr><td>${fmtD(x.d)}</td><td class="n">${sgF0(x.n)}</td><td class="n">${x.f}</td><td class="n">${sgPc(x.s.acc)}</td><td class="n">${sgF0(x.s.dpmo)}</td><td class="n">${sgT(x.s)}</td><td><span class="tier t${x.s.t}">${x.s.tl}</span></td></tr>`).join('')||'<tr><td colspan="7" class="dim">No scans in these days.</td></tr>'}
+$('#sgFrom').value=addDays(today,-6);$('#sgTo').value=today;
+['sgFrom','sgTo'].forEach(i=>$('#'+i).addEventListener('change',sgLoad));['sgShift','sgProj'].forEach(i=>$('#'+i).addEventListener('input',sgRender));
+$('#qSigGo').onclick=()=>view('sig');$('#sgBack').onclick=()=>view('quality');
+$('#sgXls').onclick=async()=>{await loadXLSX();const L=sgDays(),N=L.reduce((a,x)=>a+x.n,0),F=L.reduce((a,x)=>a+x.f,0),o=sig6(N,F);
+  const rows=L.map(x=>({Day:x.d,Books:x.n,Defects:x.f,Accuracy:+(100*x.s.acc).toFixed(3),DPMO:Math.round(x.s.dpmo),Sigma:x.s.sg==null?'≥6':+x.s.sg.toFixed(2),Status:x.s.tl}));
+  if(o)rows.push({Day:'Total',Books:N,Defects:F,Accuracy:+(100*o.acc).toFixed(3),DPMO:Math.round(o.dpmo),Sigma:o.sg==null?'≥6':+o.sg.toFixed(2),Status:o.tl});
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Six Sigma');XLSX.writeFile(wb,`Six Sigma ${$('#sgFrom').value} to ${$('#sgTo').value}.xlsx`)};
+function renderQuality(){if(!$('#qRows'))return;sgRender();const L=qList(),all=(QTRC&&QTRC.qc)||[],E=L.filter(r=>!NQC[r[3]]),nx=L.length-E.length;
   const pals={};L.forEach(r=>{(pals[r[4]||'']=pals[r[4]||'']||[]).push(r)});
     $('#qStats').innerHTML=[['QC errors'+(nx?` · ${nx} not an error`:''),E.length],['Pallets',Object.keys(pals).length],['1st shift',E.filter(r=>r[2]<870).length],['2nd shift',E.filter(r=>r[2]>=870).length],['Rescanned',E.filter(r=>RSC[r[3]]).length+' of '+E.length]].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
   $('#qRows').innerHTML=Object.entries(pals).map(([p,rs])=>`<tr class="pal"><td colspan="11">${esc(p||'No pallet')} · ${rs.filter(r=>!NQC[r[3]]).length} error${rs.filter(r=>!NQC[r[3]]).length==1?'':'s'}</td></tr>`+rs.map(r=>`<tr class="${RSC[r[3]]?'done':''}${NQC[r[3]]?' nx':''}"><td><input type="checkbox" class="rsc" data-bc="${esc(r[3])}"${RSC[r[3]]?' checked':''}${canWrite?'':' disabled'} title="${RSC[r[3]]?esc('Marked '+new Date(RSC[r[3]].at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'Mark as rescanned'}" aria-label="Rescanned ${esc(r[3])}"></td><td><input type="checkbox" class="nqc" data-bc="${esc(r[3])}"${NQC[r[3]]?' checked':''}${canWrite?'':' disabled'} title="${NQC[r[3]]?esc('Not an error'+(NQC[r[3]].why?': '+NQC[r[3]].why:'')+' · flagged '+new Date(NQC[r[3]].at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})):'Flag as not an error'}" aria-label="Not an error ${esc(r[3])}"></td><td>${esc(r[5])}</td><td class="bc">${esc(r[3])}</td><td>${QPN[r[0]]||esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(qWho(r[1],r[2]))||'<span class="dim">—</span>'}</td><td>${qMin(r[2])}</td><td>${esc(r[6])}</td><td>${esc(r[7])}</td><td>${esc(r[8])}</td></tr>`).join('')).join('')
@@ -2166,7 +2183,7 @@ $('#lExport').onclick=async()=>{await loadXLSX();const ws=XLSX.utils.aoa_to_shee
   db.collection('trn').onSnapshot(s=>{TRN={};s.docs.forEach(d=>TRN[d.id]=d.data());renderTrain()},()=>{});
   db.collection('sched').onSnapshot(s=>{SCH={};s.docs.forEach(d=>SCH[d.id]=d.data());renderDaily()},()=>{});
   subDay();subGrid();
-  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','pal','pro','soon'].includes(v)&&v!='soon'?v:'today');
+  const v=location.hash.slice(1);view(['today','grid','import','trace','report','prod','staff','log','roster','train','safety','kpi','quality','floor','cut','inv','plan','pal','pro','sig','soon'].includes(v)&&v!='soon'?v:'today');
 })();
 }
 </script>
