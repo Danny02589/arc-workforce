@@ -418,11 +418,10 @@ tr.off td{opacity:.6}
     #qSig .sg{display:flex;align-items:center;gap:12px;margin:18px 0 8px}#qSig .sg h2{margin:0;font-size:18px}
     #qSig .goals{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
     </style>
-    <div id="qSig">
-      <div class="sg"><h2>Six Sigma</h2><div class="seg" id="qSigBy"><button data-v="st" aria-pressed="true">Stations</button><button data-v="sc" aria-pressed="false">Scanners</button><button data-v="pj" aria-pressed="false">Projects</button></div></div>
+    <div id="qSig" class="hidden">
+      <div class="sg"><h2>Six Sigma</h2></div>
       <div class="stats" id="qSigStats"></div>
       <div class="goals"><span class="tier t0">Below 99.321% · Corrective action</span><span class="tier t1">99.321–99.654% · Minimum</span><span class="tier t2">99.655–99.899% · Goal</span><span class="tier t3">99.900%+ · Excellence</span></div>
-      <div class="scroll" style="max-height:420px"><table><thead><tr><th id="qSigH">Station</th><th class="n">Books</th><th class="n">Pages</th><th class="n">Defects</th><th class="n">Accuracy</th><th class="n">DPMO</th><th class="n">Sigma</th><th>Status</th></tr></thead><tbody id="qSigRows"></tbody></table></div>
       <div class="sg"><h2>QC errors</h2></div>
     </div>
     <div class="scroll"><table class="qct"><thead><tr><th title="Rescanned and back in the same box">Rescanned</th><th title="Not the scanner's error: taken off the counts">Not an error</th><th>Box</th><th>ARC barcode</th><th>Project</th><th>Station</th><th>Scanner</th><th>Scanned</th><th>Error</th><th>Remark</th><th>QC by</th></tr></thead><tbody id="qRows"></tbody></table></div>
@@ -1414,17 +1413,12 @@ const normInv=p=>{const a=[-39.69683028665376,220.9460984245205,-275.92851044696
   q=p-.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)};
 const sig6=(n,f)=>{if(!n)return null;const acc=1-f/n,dpmo=(1-acc)*1e6,sg=f?normInv(acc)+1.5:null;const t=acc>=.999?3:acc>=.99655?2:acc>=.99321?1:0;
   return {acc,dpmo,sg,t,tl:['Corrective action','Minimum','Goal','Excellence'][t]}};
-let QSB='st';
-function renderSigma(){if(!$('#qSigRows'))return;const sh=$('#qShift').value,pj=$('#qProj').value,R=((QTRC&&QTRC.rows)||[]).filter(r=>(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870)));
+// facility-wide only; the section stays hidden (class hidden on #qSig) until Danny says to turn it on
+function renderSigma(){if(!$('#qSigStats'))return;const sh=$('#qShift').value,pj=$('#qProj').value,R=((QTRC&&QTRC.rows)||[]).filter(r=>(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870)));
   const D=((QTRC&&QTRC.qc)||[]).filter(r=>!NQC[r[3]]&&(!pj||r[0]==pj)&&(!sh||(sh=='2nd'?r[2]>=870:r[2]<870)));
-  const key=r=>QSB=='st'?String(r[1]):QSB=='pj'?QPN[r[0]]:(qWho(r[1],r[2])||'Unassigned');
-  const G={};const g=k=>G[k]||(G[k]={b:0,p:0,f:0});for(const r of R){const x=g(key(r));x.b++;x.p+=r[3]||0}for(const r of D)g(key(r)).f++;
-  const T=Object.values(G).reduce((a,x)=>({b:a.b+x.b,p:a.p+x.p,f:a.f+x.f}),{b:0,p:0,f:0}),o=sig6(T.b,T.f),f0=n=>Math.round(n).toLocaleString(),pc=a=>(100*a).toFixed(3)+'%',sgT=s=>s?(s.sg==null?'≥6':s.sg.toFixed(2)):'—';
-  $('#qSigStats').innerHTML=[[o?pc(o.acc):'—','Accuracy'],[o?f0(o.dpmo):'—','DPMO'],[sgT(o),'Sigma'],[o?`<span class="tier t${o.t}">${o.tl}</span>`:'—','Status']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
-  $('#qSigH').textContent={st:'Station',sc:'Scanner',pj:'Project'}[QSB];
-  const L=Object.entries(G).filter(([,x])=>x.b).map(([k,x])=>({k,...x,s:sig6(x.b,x.f)})).sort((a,b)=>a.s.acc-b.s.acc||b.b-a.b||String(a.k).localeCompare(String(b.k),undefined,{numeric:true}));
-  $('#qSigRows').innerHTML=L.map(x=>`<tr><td><b>${esc(x.k)}</b></td><td class="n">${f0(x.b)}</td><td class="n">${f0(x.p)}</td><td class="n">${x.f}</td><td class="n">${pc(x.s.acc)}</td><td class="n">${f0(x.s.dpmo)}</td><td class="n">${sgT(x.s)}</td><td><span class="tier t${x.s.t}">${x.s.tl}</span></td></tr>`).join('')||'<tr><td colspan="8" class="dim">No scans for this day.</td></tr>'}
-$('#qSigBy').onclick=e=>{const b=e.target.closest('button');if(!b)return;QSB=b.dataset.v;$$('#qSigBy button').forEach(x=>x.setAttribute('aria-pressed',x==b));renderSigma()};
+  const T={b:R.length,f:D.length},o=sig6(T.b,T.f),f0=n=>Math.round(n).toLocaleString(),pc=a=>(100*a).toFixed(3)+'%',sgT=s=>s?(s.sg==null?'≥6':s.sg.toFixed(2)):'—';
+  $('#qSigStats').innerHTML=[[o?pc(o.acc):'—','Accuracy'],[o?f0(o.dpmo):'—','DPMO'],[sgT(o),'Sigma'],[f0(T.b),'Books'],[f0(T.f),'Defects'],[o?`<span class="tier t${o.t}">${o.tl}</span>`:'—','Status']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+}
 function renderQuality(){if(!$('#qRows'))return;renderSigma();const L=qList(),all=(QTRC&&QTRC.qc)||[],E=L.filter(r=>!NQC[r[3]]),nx=L.length-E.length;
   const pals={};L.forEach(r=>{(pals[r[4]||'']=pals[r[4]||'']||[]).push(r)});
     $('#qStats').innerHTML=[['QC errors'+(nx?` · ${nx} not an error`:''),E.length],['Pallets',Object.keys(pals).length],['1st shift',E.filter(r=>r[2]<870).length],['2nd shift',E.filter(r=>r[2]>=870).length],['Rescanned',E.filter(r=>RSC[r[3]]).length+' of '+E.length]].map(([a,b])=>`<div><b>${esc(b)}</b><span>${a}</span></div>`).join('');
