@@ -218,9 +218,9 @@ const gC={};function guess(L){if(L in gC)return gC[L];const s=L.replace(/^[A-Z]{
     for(const ln of n.slice(1)){for(let j=1;j<=3;j++)if(s==n[0].slice(0,j)+ln)hit.add(k);if(n.length>2&&s==n[0][0]+n[1][0]+ln)hit.add(k)}}
   const act=[...hit].filter(k=>EMP[k].active);const r=act.length==1?act[0]:hit.size==1?[...hit][0]:null;if(Object.keys(EMP).length)gC[L]=r;return r}
 const hm=t=>t?+t.slice(0,2)*60+ +t.slice(3,5):null;
-function who(L,m){const segs=((STN.u)||{})[L];let best=null;
+function who(L,m){const U=STN.u||{},segs=U['i|'+L]||U[L];let best=null;
   if(segs)for(const [k,f,t] of segs){const a=hm(f)??0,b=hm(t)??1e9;if(m>=a&&m<b&&EMP[k]&&(!best||a>=best.a))best={k,a}}
-  if(best)return best.k;const x=LGN[L];if(x&&x.emp=='-')return null;if(x&&x.emp&&EMP[x.emp])return x.emp;return guess(L)}   // the login's owner unless changed
+  if(best)return best.k;const x=LGN[L],v=!x?undefined:x.i!==undefined?x.i:x.emp;if(v=='-')return null;if(v&&EMP[v])return v;return guess(L)}   // the login's owner unless changed
 function sub(){un.forEach(f=>f&&f());CI=null;STN={};
   un=[db.doc('ci/'+day).onSnapshot(s=>{CI=s.exists?s.data():null;msg('');render()},e=>msg('Could not load: '+e.message)),
       db.doc('stn/'+day).onSnapshot(s=>{STN=s.exists?s.data():{};render()},()=>{})];render()}
