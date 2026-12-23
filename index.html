@@ -1292,7 +1292,7 @@ $('#sXls').onclick=async()=>{if(!ST)return;await loadXLSX();const r=o=>{const d=
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'By agency');save(`Staffing by agency ${ST.from}${ST.from==ST.to?'':' to '+ST.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
 
 // ---------- ROSTER
-const TDEP=[['sort','Sort'],['inventory','Inventory'],['cut','Cut'],['index','Index'],['scan','Scan'],['rescan','Rescan'],['qc','QC / Disposal']],TLBL={T:'Trained',I:'In training',N:'Needs training'};
+const TDEP=[['sort','Sort'],['inventory','Inventory'],['cut','Cut'],['scan','Scan'],['rescan','Rescan'],['qc','QC / Disposal']],TLBL={T:'Trained',I:'In training',N:'Needs training'};
 const renderTrain=()=>{if(!$('#tRows'))return;const q=$('#tQ').value.trim().toLowerCase(),sh=$('#tShift').value,nd=$('#tNeed').value;
   $('#tHead').innerHTML='<th>Name</th><th>Shift</th>'+TDEP.map(d=>'<th>'+d[1]+'</th>').join('');
   const all=Object.values(EMP).filter(e=>e.active).sort((a,b)=>a.name.localeCompare(b.name));
