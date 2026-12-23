@@ -699,7 +699,7 @@ tr.off td{opacity:.6}
     <div class="bar">
       <label>From<input type="date" id="kFrom"></label>
       <label>To<input type="date" id="kTo"></label>
-      <label id="kMetL" class="hidden">Show<select id="kMet"><option value="b">Books</option><option value="pg">Pages</option><option value="bph">Books per hour</option><option value="pph">Pages per hour</option><option value="fp">QC pass %</option></select></label>
+      <label id="kMetL" class="hidden">Show<select id="kMet"><option value="b">Books</option><option value="pg">Pages</option><option value="bph">Books per hour</option><option value="pph">Pages per hour</option><option value="f">Errors</option><option value="fp">QC pass %</option></select></label>
       <label>Search<input id="kQ" placeholder="Name" style="width:170px"></label>
       <button class="btn" id="kAll">All days</button>
       <button class="btn dl" id="kXls">Export to Excel</button>
@@ -1238,7 +1238,7 @@ function kRowsNow(){const q=$('#kQ').value.trim().toLowerCase(),only=KP.ds.lengt
   const val=r=>kSort=='name'||kSort=='sh'?r[kSort]:kMode=='day'?(KP.ds.includes(kSort)?(r.day[kSort]||{})[$('#kMet').value]:r[kAvgKey()]):r[kSort];
   return all.sort((a,b)=>{const x=val(a),y=val(b);if(x==null||y==null)return (x==null)-(y==null)||a.name.localeCompare(b.name);return (typeof x=='string'?x.localeCompare(y):x-y)*kDir||a.name.localeCompare(b.name)})}
 const kAvgKey=()=>({b:'bpd',pg:'ppd'})[$('#kMet').value]||$('#kMet').value;
-const KCOL=[['days','Days'],['b','Books'],['pg','Pages'],['bph','Books / hr'],['pph','Pages / hr'],['bpd','Books / day'],['ppd','Pages / day'],['fp','QC pass %']];
+const KCOL=[['days','Days'],['b','Books'],['pg','Pages'],['bph','Books / hr'],['pph','Pages / hr'],['bpd','Books / day'],['ppd','Pages / day'],['f','Errors'],['fp','QC pass %']];
 function renderKpi(){if(!KP)return;const rows=kRowsNow(),T=kCalc(rows.flatMap(r=>r.done)),un=KP.ds.reduce((n,d)=>n+KP.un[d],0),day=kMode=='day',met=$('#kMet').value;
   $('#kMetL').classList.toggle('hidden',!day);$$('#kMode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==kMode));
   $('#kSum').textContent=KP.ds.length?`${fmtD(KP.ds[0])}${KP.ds.length>1?' to '+fmtD(KP.ds[KP.ds.length-1]):''} · ${KP.ds.length} day${KP.ds.length>1?'s':''} · ${rows.length} people${SHIFT?' · '+SHIFT+' shift':''}`+(KP.ds.includes(today)?(KP.ds.length>1?' · averages leave out today until it is over':' · today so far'):'')+(un?` · ${fmt(un)} books had no one on the station board`:''):'No scans with names on the board for these dates.';
@@ -1247,7 +1247,7 @@ function renderKpi(){if(!KP)return;const rows=kRowsNow(),T=kCalc(rows.flatMap(r=
   const ds=KP.ds.slice().reverse();
   $('#kHead').innerHTML='<tr>'+th('name','Employee','nm')+th('sh','Shift','')+(day?th('avg',({b:'Avg / day',pg:'Avg / day'})[met]||'Average')+ds.map(d=>`<th class="n" data-d="${d}" title="Show only this day">${DAYS[parseD(d).getDay()].slice(0,3)} ${fmtD(d)}${d==today?' (so far)':''}</th>`).join(''):KCOL.map(([s,t])=>th(s,t)).join(''))+'</tr>';
   $('#kRows').innerHTML=rows.map(r=>`<tr class="click" data-k="${esc(r.k)}"><td class="nm">${esc(r.name)}</td><td>${esc(r.sh)}</td>`+(day?`<td class="n av">${kFmt(kAvgKey(),r[kAvgKey()])}</td>`+ds.map(d=>`<td class="n">${r.day[d]?kFmt(met,r.day[d][met]):''}</td>`).join('')
-    :KCOL.map(([s])=>`<td class="n">${r.days?kFmt(s,r[s]):s=='days'?'0':'—'}</td>`).join(''))+'</tr>').join('')||`<tr><td colspan="${day?3+ds.length:10}" class="dim">No one matches.</td></tr>`}
+    :KCOL.map(([s])=>`<td class="n">${r.days?kFmt(s,r[s]):s=='days'?'0':'—'}</td>`).join(''))+'</tr>').join('')||`<tr><td colspan="${day?3+ds.length:11}" class="dim">No one matches.</td></tr>`}
 $('#kMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;kMode=b.dataset.m;kSort=kMode=='day'?'avg':'b';kDir=-1;renderKpi()};
 ['#kFrom','#kTo'].forEach(s=>$(s).onchange=runKpi);$('#kMet').onchange=renderKpi;$('#kQ').oninput=renderKpi;
 $('#kAll').onclick=()=>{$('#kFrom').value=KPI_START;$('#kTo').value=today;runKpi()};
@@ -1256,7 +1256,7 @@ $('#kHead').onclick=e=>{const d=e.target.closest('th[data-d]');if(d){$('#kFrom')
 $('#kRows').onclick=e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;const k=tr.dataset.k;const dl=$('#pDlg');dl.style.maxWidth='760px';dl.addEventListener('close',()=>dl.style.maxWidth='',{once:true});$('#pTitle').textContent=nm(k)+' · daily numbers';
   $('#pBody').innerHTML=`<div class="scroll"><table><thead><tr><th>Date</th><th>Station</th><th class="n">Books</th><th class="n">Pages</th><th class="n">Hours</th><th class="n">Books/hr</th><th class="n">Pages/hr</th><th class="n">QC fails</th><th class="n">QC pass %</th></tr></thead><tbody>${KP.by[k].slice().reverse().map(r=>{const c=kCalc([r]);return `<tr><td style="white-space:nowrap">${esc(fmtD(r.d))}${r.d==today?' <span class="note">so far</span>':''}</td><td>${esc(r.v.st)}</td><td class="n">${fmt(c.b)}</td><td class="n">${fmt(c.pg)}</td><td class="n">${(c.m/60).toFixed(1)}</td><td class="n">${kFmt('bph',c.bph)}</td><td class="n">${kFmt('pph',c.pph)}</td><td class="n">${c.f}</td><td class="n">${kFmt('fp',c.fp)}</td></tr>`}).join('')}</tbody></table></div>`;$('#pDlg').showModal()};
 $('#kXls').onclick=async()=>{if(!KP)return show('Nothing to export yet.');await loadXLSX();const rd=(x,n=1)=>x==null?'':+x.toFixed(n),rows=kRowsNow();
-  const aoa=[['Employee','Shift',...KCOL.map(c=>c[1])]].concat(rows.map(r=>[r.name,r.sh,r.days,r.b,r.pg,rd(r.bph),rd(r.pph),rd(r.bpd),rd(r.ppd),rd(r.fp)]));
+  const aoa=[['Employee','Shift',...KCOL.map(c=>c[1])]].concat(rows.map(r=>[r.name,r.sh,r.days,r.b,r.pg,rd(r.bph),rd(r.pph),rd(r.bpd),rd(r.ppd),r.f,rd(r.fp)]));
   const det=[['Date','Employee','Shift','Station','Books','Pages','Hours','Books / hr','Pages / hr','QC fails','QC pass %']];rows.forEach(r=>r.recs.forEach(x=>{const c=kCalc([x]);det.push([x.d,r.name,r.sh,x.v.st,c.b,c.pg,rd(c.m/60,2),rd(c.bph),rd(c.pph),c.f,rd(c.fp)])}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Averages');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Daily numbers');
   save(`Scanning ${KP.from} to ${KP.to}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]))};
