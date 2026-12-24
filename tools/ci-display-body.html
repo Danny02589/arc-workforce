@@ -139,13 +139,15 @@ function fit(n,el,ratio){const W=el.clientWidth||1,H=el.clientHeight||1;let best
 // hours worked = first to last book, minus the break (1 hour, or 30 minutes under 4 hours); under 15 minutes there's no rate yet
 const hrs=(f,l)=>{const sp=l-f;return Math.max(sp-(sp>=240?60:sp>=120?30:0),0)/60};
 function render(){
+  // 2nd shift starts at 2:30 PM; one-day change Dec 24, 2026: 1st ends and 2nd starts at 11:00 AM
+  const SPL=day=='2026-12-24'?660:870;
   const someP=PALL.some(k=>!CFG.projects.includes(k));
   $('#hT').textContent=CUT?'Cutting':'Inventory';document.title='ARC '+(CUT?'Cutting':'Inventory');
   $('#tShift').textContent=(CFG.shift?CFG.shift+' shift':'Both shifts')+(someP?' · '+CFG.projects.map(k=>PN[k]).join(' + '):'');$('#tShift').className='tag'+(CFG.shift=='2nd'?' s2':'');
   const pulled=CI&&CI.pulled?new Date(CI.pulled):null;
   $('#upd').innerHTML=pulled?`Updated <b>${esc(pulled.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</b><br>Next update at half past`:'Waiting for the first update';
   let rows=((CI&&CI[CUT?'cut':'inv'])||[]).filter(r=>CFG.projects.includes(r[0]));
-  if(CFG.shift)rows=rows.filter(r=>CFG.shift=='1st'?r[3]<870:r[3]>=870);
+  if(CFG.shift)rows=rows.filter(r=>CFG.shift=='1st'?r[3]<SPL:r[3]>=SPL);
   const P={},H={};for(const [p,,L,m,err] of rows){const k=who(L,m);if(!k)continue;   // only logins picked on the Cutting / Inventory page count
     const o=P[k]||(P[k]={k,n:0,e:0,f:m,l:m,p:{}});o.n++;if(err)o.e++;o.f=Math.min(o.f,m);o.l=Math.max(o.l,m);o.p[p]=(o.p[p]||0)+1;const h=Math.floor(m/60);H[h]=(H[h]||0)+1}
   const list=Object.values(P).map(o=>{o.h=hrs(o.f,o.l);o.rate=o.l-o.f>=15?o.n/Math.max(o.h,.25):null;o.name=o.k[0]=='?'?o.k.slice(1):shortName((EMP[o.k]||{}).name||o.k);o.pj=Object.entries(o.p).sort((a,b)=>b[1]-a[1])[0][0];return o}).sort((a,b)=>b.n-a.n);
@@ -160,7 +162,7 @@ function render(){
     M.innerHTML=`<div class="tiles" style="--cols:${f.c};--rows:${f.r};--fs:${fs}px;--fn:${fn}px;--lb:${Math.max(10,Math.min(f.h*.085,f.w*.05))}px">${list.map(o=>`<div class="t ${o.pj}"><div class="h"><span class="st nm">${esc(o.name)}</span></div>
       <div class="n"><div><b>${fmt(o.n)}</b><span>${CUT?'cut':'inventoried'}</span></div><div class="hr"><b>${o.rate==null?'—':o.rate.toFixed(1)}</b><span>per hour</span></div></div></div>`).join('')}</div>`;
     M.querySelectorAll('.st.nm').forEach(el=>{let s=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>el.clientWidth&&s>10){s-=1;el.style.fontSize=s+'px'}})}
-  const hs=Object.keys(H).map(Number);let h0=Math.min(...hs,CFG.shift=='2nd'?14:6),h1=Math.max(...hs,lastH);if(CFG.shift=='1st'){h0=Math.min(h0,6);h1=Math.min(h1,14)}if(!isFinite(h0))h0=6;if(!isFinite(h1))h1=h0;
+  const hs=Object.keys(H).map(Number);let h0=Math.min(...hs,CFG.shift=='2nd'?Math.floor(SPL/60):6),h1=Math.max(...hs,lastH);if(CFG.shift=='1st'){h0=Math.min(h0,6);h1=Math.min(h1,Math.floor((SPL-1)/60))}if(!isFinite(h0))h0=6;if(!isFinite(h1))h1=h0;
   const mx=Math.max(1,...Object.values(H));let B='';for(let h=h0;h<=h1;h++){const v=H[h]||0;B+=`<div class="bar${h==lastH?' last':''}"><em>${v||''}</em><i style="height:${100*v/mx}%"></i><span>${hlab(h)}</span></div>`}
   $('#chLb').textContent='Books '+WORD+' per hour';$('#bars').innerHTML=B}
 })().catch(e=>{document.body.insertAdjacentHTML('beforeend','<div class="msg">'+String(e&&e.message||e)+'</div>')});

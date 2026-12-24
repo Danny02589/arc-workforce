@@ -44,7 +44,7 @@
     const p=(queues[path]||Promise.resolve()).then(run,run);queues[path]=p.catch(()=>{});return p}
 
   // ---- path mapping
-  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='swk'?'data/walk.json':col=='nqc'?'data/notqc.json':col=='lgn'?'data/logins.json':col=='pln'?'data/plan.json':col=='prg'?'data/prog.json':col=='trc'?'data/trc/'+id+'.json':col=='ci'?'data/ci/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
+  const fileFor=(col,id)=>col=='emp'?'data/emp.json':col=='sched'?'data/sched.json':col=='usr'?'data/users.json':col=='trn'?'data/train.json':col=='saf'?'data/safety.json':col=='rsc'?'data/rescan.json':col=='flr'?'data/floor.json':col=='swk'?'data/walk.json':col=='nqc'?'data/notqc.json':col=='lgn'?'data/logins.json':col=='pln'?'data/plan.json':col=='pal'?'data/pal.json':col=='phi'?'data/phist.json':col=='prg'?'data/prog.json':col=='trc'?'data/trc/'+id+'.json':col=='ci'?'data/ci/'+id+'.json':'data/'+col+'/'+id.slice(0,7)+'.json';
   const monthsBetween=(a,b)=>{const out=[];let [y,m]=a.slice(0,7).split('-').map(Number);const [Y,M]=b.slice(0,7).split('-').map(Number);while(y<Y||(y==Y&&m<=M)){out.push(y+'-'+String(m).padStart(2,'0'));m++;if(m>12){m=1;y++}}return out};
   const snapDoc=(id,data)=>({id,exists:data!=null,data:()=>data==null?undefined:data,metadata:{fromCache:false,hasPendingWrites:false}});
   const merge=(t,s)=>{for(const[k,v]of Object.entries(s)){if(v===null)delete t[k];else if(v&&typeof v=='object'&&!Array.isArray(v)&&t[k]&&typeof t[k]=='object')merge(t[k],v);else t[k]=v}return t};
@@ -69,7 +69,7 @@
       collection(){throw err('invalid_argument','Subcollections are not supported')}}}
   function query(col,filters){const q={
       where(f,op,v){return query(col,filters.concat([[f,op,v]]))},orderBy(){return q},limit(){return q},
-      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr'||col=='swk'||col=='nqc'||col=='lgn'||col=='pln'||col=='prg')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
+      paths(){if(col=='emp'||col=='sched'||col=='usr'||col=='trn'||col=='saf'||col=='rsc'||col=='flr'||col=='swk'||col=='nqc'||col=='lgn'||col=='pln'||col=='prg'||col=='pal'||col=='phi')return [fileFor(col,'')];let from='2026-01-01',to=new Date().getFullYear()+1+'-12-31';
         for(const [f,op,v] of filters)if(f=='date'){if(op=='>='||op=='>')from=v;if(op=='<='||op=='<')to=v;if(op=='=='){from=v;to=v}}
         return monthsBetween(from,to).map(m=>'data/'+col+'/'+m+'.json')},
       async get(){const out=[];for(const p of q.paths()){const f=await readFile(p);for(const [id,d] of Object.entries(f.data)){if(d==null)continue;
@@ -234,7 +234,9 @@ const saveCfg=()=>{try{localStorage.setItem(KEY,JSON.stringify(CFG))}catch(e){}}
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
 // 2nd shift starts at SPLIT (minutes after midnight; Austin 2:30 PM). Hours run from that minute past the hour: bucket h = h:30 to (h+1):30
-const SPLIT=870,HOFF=SPLIT%60,blab=h=>{h=((h%24)+24)%24;return (h%12||12)+(HOFF?':'+String(HOFF).padStart(2,'0'):'')+(h<12?' AM':' PM')};
+// One-day shift change: Dec 24, 2026 1st shift ends and 2nd starts at 11:00 AM
+const SPLITOF=d=>d=='2026-12-24'?660:870,S2AT=d=>d=='2026-12-24'?'11:00':'14:30';
+let SPLIT=870,HOFF=SPLIT%60;const blab=h=>{h=((h%24)+24)%24;return (h%12||12)+(HOFF?':'+String(HOFF).padStart(2,'0'):'')+(h<12?' AM':' PM')};
 // 1st shift's books-per-hour chart runs on the hour from the shift start (scans before it count in the first hour)
 // 1st shift starts at 6 AM, except the week of Dec 21, 2026 (10-hour shifts from 4 AM)
 const S1AT=d=>d>='2026-12-21'&&d<='2026-12-27'?'04:00':'06:00';let FIRST_START=6;
@@ -268,7 +270,7 @@ const nameFs=(n,s,w)=>Math.round(Math.max(11,Math.min(s*.3,((w||s*1.55)*.86)/(Ma
 const shortName=n=>{const p=String(n||'').trim().split(/\s+/);return p.length>1?p[0]+' '+p[p.length-1][0]+'.':p[0]||''};
 function whoOn(st){if(!SHOW_NAMES)return '';const live=day==WD(new Date()),nm=wMin(new Date());let best=null;
   for(const [k,v] of Object.entries(STNR))for(const [s2,f,t] of segOf(v)){if(String(s2)!=String(st))continue;
-    const ef=f||((EMPS[k]||{}).shift=='2nd'?'14:30':S1AT(day)),te=t||((EMPS[k]||{}).shift!='2nd'&&ef<'14:30'?'14:30':'');if(live&&(hmM(ef)>nm||(te&&hmM(te)<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
+    const s2=S2AT(day),ef=f||((EMPS[k]||{}).shift=='2nd'?s2:S1AT(day)),te=t||((EMPS[k]||{}).shift!='2nd'&&ef<s2?s2:'');if(live&&(hmM(ef)>nm||(te&&hmM(te)<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
   return best&&EMPS[best.k]?shortName(EMPS[best.k].name):''}
 function sub(){unsub&&unsub();unsub2&&unsub2();TRC=null;STNR={};unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));
   if(SHOW_NAMES)unsub2=db.doc('stn/'+day).onSnapshot(s=>{STNR=(s.exists&&s.data().r)||{};render()},()=>{});render()}
@@ -298,7 +300,7 @@ function fitSecs(counts,el,ratio,head){const W=el.clientWidth||1,H=el.clientHeig
   for(let c=1;c<=mx;c++){const r=counts.reduce((a,n)=>a+Math.ceil(n/c),0)+counts.length*head;const w=W/c,h=H/r;const s=Math.min(w/ratio,h);if(s>best.s)best={c,s,w,h}}return best}
 function fit(n,el,ratio){const W=el.clientWidth||1,H=el.clientHeight||1;let best={c:1,r:n,s:0,h:H/n};
   for(let c=1;c<=Math.max(1,n);c++){const r=Math.ceil(n/c);const w=W/c,h=H/r;const s=Math.min(w/ratio,h);if(s>best.s)best={c,r,s,w,h}}return best}
-function render(){
+function render(){SPLIT=SPLITOF(day);HOFF=SPLIT%60;
   const D=new Date(day+'T12:00:00');
   const someP=PALL.some(k=>!CFG.projects.includes(k));
   $('#tShift').textContent=(CFG.shift?CFG.shift+' shift':'Both shifts')+(someP?' · '+CFG.projects.map(k=>({H:'Hubble',P:'Press',E:'Egret',A:'Alpha'})[k]).join(' + '):'');$('#tShift').className='tag'+(CFG.shift=='2nd'?' s2':'');
