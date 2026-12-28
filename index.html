@@ -946,9 +946,11 @@ const firstName=k=>EMP[k]?EMP[k].name.split(' ')[0]:'?';
 // live station segments (floor map): a.seg = [[station, "HH:MM" from, "HH:MM" to or "" while on it]]; older entries use st/fr/st2/at
 const segOf=a=>!a?[]:Array.isArray(a.seg)&&a.seg.length?a.seg.map(x=>x.slice()):a.st?(a.st2&&a.at?[[String(a.st),a.fr||'',a.at],[String(a.st2),a.at,'']]:[[String(a.st),a.fr||'',a.at||'']]):[];
 // 1st shift starts at 6 AM, except the week of Dec 21, 2026 (10-hour shifts from 4 AM)
-const S1AT=d=>(d||today)>='2026-12-21'&&(d||today)<='2026-12-27'?'04:00':'06:00';
-try{const i=document.getElementById('iS1');if(i)i.value=S1AT()}catch(e){}
-const effF=(k,f)=>f||((EMP[k]||{}).shift=='2nd'?'14:30':S1AT($('#fDay')&&$('#fDay').value));// no start time = from the start of their shift
+// week of Dec 21: 1st from 4 AM. Week of Dec 28 (to Jan 3): 1st 4:00 AM-2:30 PM, 2nd from 11:30 AM
+const WK1228=d=>(d||today)>='2026-12-28'&&(d||today)<='2027-01-03';
+const S1AT=d=>((d||today)>='2026-12-21'&&(d||today)<='2026-12-27')||WK1228(d)?'04:00':'06:00',S2AT=d=>WK1228(d)?'11:30':'14:30';
+try{const i=document.getElementById('iS1');if(i)i.value=S1AT();const j=document.getElementById('iS2');if(j)j.value=S2AT()}catch(e){}
+const effF=(k,f)=>f||((EMP[k]||{}).shift=='2nd'?S2AT($('#fDay')&&$('#fDay').value):S1AT($('#fDay')&&$('#fDay').value));// no start time = from the start of their shift
 const effT=(k,f,t)=>t||((EMP[k]||{}).shift!='2nd'&&effF(k,f)<'14:30'?'14:30':'');// 1st shift stations reset at 2:30 PM unless put on from 2:30 (overtime)
 const curSt=(a,k)=>{const g=segOf(a),nm=nowHM(),o=g.filter(x=>{const t=k?effT(k,x[1],x[2]):x[2];return !t||t>nm}).pop();return o?o[0]:''};
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -1011,7 +1013,7 @@ function queueRecalc(date){clearTimeout(recalcT);recalcT=setTimeout(()=>recalc(d
 // Runs on any PC that has the app open (1st shift from 4:00 AM, 2nd from 2:00 PM), once per shift per day (marked in the day's "ac").
 // Anyone already placed, off today, or whose station is taken is left alone; removing someone afterwards sticks.
 async function autoCarry(){if(!canWrite||!Object.keys(EMP).length)return;const n=new Date(),m=n.getHours()*60+n.getMinutes();if(m<240)return;
-  const sh=m>=840?'2nd':'1st',day=ymd(n),ref=db.doc('stn/'+day);
+  const day=ymd(n),sh=m>=(WK1228(day)?660:840)?'2nd':'1st',ref=db.doc('stn/'+day);
   try{const sn=await ref.get();if(sn.exists&&(sn.data().ac||{})[sh])return;
     const docs=(await db.collection('stn').where('date','>=',addDays(day,-45)).where('date','<',day).get()).docs.map(d=>d.data());
     const onSh=k=>EMP[k]&&EMP[k].shift==sh,prev=docs.filter(d=>Object.keys(d.r||{}).some(onSh)).sort((a,b)=>a.date<b.date?-1:1).pop();
@@ -1105,7 +1107,7 @@ async function preview(){
   if(ci<0||(cdt<0&&(cd<0||ct<0))){$('#iPrev').innerHTML='<div class="msg">Choose the person ID column and either a date+time column or separate date and time columns.</div>';return}
   const P={},NAMES={};let bad=0;
   for(const r of PUNCH.rows){const pid=String(r[ci]||'').trim().replace(/^0+/,'');let d,m;if(cdt>=0){d=parseDate(r[cdt]);m=parseTime(r[cdt])}else{d=parseDate(r[cd]);m=parseTime(r[ct])}
-    if(!pid||!d||m==null){bad++;continue}if(cn>=0&&r[cn])NAMES[pid]=String(r[cn]).trim();if(m<(d>='2026-12-21'&&d<='2026-12-27'?180:240)){d=addDays(d,-1);m+=1440}(P[pid+'|'+d]=P[pid+'|'+d]||[]).push(m)}
+    if(!pid||!d||m==null){bad++;continue}if(cn>=0&&r[cn])NAMES[pid]=String(r[cn]).trim();if(m<(d>='2026-12-21'&&d<='2027-01-03'?180:240)){d=addDays(d,-1);m+=1440}(P[pid+'|'+d]=P[pid+'|'+d]||[]).push(m)}
   const all=[...new Set(Object.keys(P).map(k=>k.split('|')[1]))].filter(d=>d<=today).sort();
   if(!PUNCH.pick)PUNCH.pick=new Set(all.slice(-1));
   const dates=all.filter(d=>PUNCH.pick.has(d));
@@ -1870,7 +1872,7 @@ function renderFloor(){if(!$('#fMap'))return;const L=fLayout(),edit=!!fEditL,sh=
   const isToday=($('#fDay').value||today)==today,nm=nowHM(),who={},live=isToday&&sh==(nm>='14:30'?'2nd':'1st');
   // whoever is on (or set to start on) the station during the chosen shift; during the shift that's on now, people who already left are dropped. 1st-shift people end at 2:30 unless put on at 2:30 or later (overtime)
   Object.entries((fStn&&fStn.r)||{}).forEach(([k,v])=>{const e=EMP[k];if(!e)return;
-    for(const [st,f,t0] of segOf(v)){const ef=effF(k,f),t=effT(k,f,t0);if((live&&t&&t<=nm)||(sh=='1st'&&ef>='14:30')||(sh=='2nd'&&t&&t<='14:30'))continue;const w=who[st]||(who[st]=[]);if(!w.includes(e.name))w.push(e.name)}});
+    for(const [st,f,t0] of segOf(v)){const ef=effF(k,f),t=effT(k,f,t0);if((live&&t&&t<=nm)||(sh=='1st'&&(ef>='14:30'||(e.shift=='2nd'&&!f)))||(sh=='2nd'&&t&&t<='14:30'))continue;const w=who[st]||(who[st]=[]);if(!w.includes(e.name))w.push(e.name)}});
   const taken=new Set(L.map(([,r,c])=>r+'|'+c));let h='',nA=0,nW=0;
   if(edit)for(let r=2;r<=19;r++)for(let c=1;c<=18;c++)if(!taken.has(r+'|'+c)&&!taken.has((r-1)+'|'+c))h+=`<div class="fc" data-r="${r}" data-c="${c}" style="grid-row:${r-1};grid-column:${c}" title="Move here"></div>`;
   for(const [st,r,c] of L){const o=by[st]||{n:0,f:0,pg:0,p:{}},w=who[st]||[],pj=Object.entries(o.p).sort((a,b)=>b[1]-a[1])[0];
@@ -1911,7 +1913,7 @@ function aOpen(st){aSt=String(st);const d=$('#fDay').value||today,r=(fStn&&fStn.
   $('#aFix').disabled=!hist.length||!canWrite;
   const off=new Set(Object.entries((dayDocFor(d)||{}).r||{}).filter(([,v])=>OFFS.includes(v.s)).map(([k])=>k));
   $('#aWho').innerHTML='<option value="">Pick a scanner…</option>'+active().filter(e=>!off.has(e.k)).map(e=>{const c=curSt(r[e.k],e.k);return `<option value="${esc(e.k)}">${esc(e.name)} · ${esc(e.shift||'')}${c?' · on '+esc(c):''}</option>`}).join('');
-  aAtSet=false;$('#aAt').value=$('#fShift').value=='2nd'?'14:30':S1AT($('#fDay').value);$('#aClear').disabled=!on||!canWrite;$('#aGo').disabled=!canWrite;$('#aDlg').showModal()}
+  aAtSet=false;$('#aAt').value=$('#fShift').value=='2nd'?S2AT($('#fDay').value):S1AT($('#fDay').value);$('#aClear').disabled=!on||!canWrite;$('#aGo').disabled=!canWrite;$('#aDlg').showModal()}
 const dayDocFor=d=>d==($('#dDate')&&$('#dDate').value)?dayDoc:null;
 async function aAssign(k,st,at){const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},ch={};
 
@@ -1933,7 +1935,7 @@ $('#aHist').addEventListener('click',async e=>{const b=e.target.closest('button.
 let aAtSet=false;$('#aAt').addEventListener('input',()=>aAtSet=true);
 $('#aWho').addEventListener('change',()=>{const k=$('#aWho').value;if(k&&!aAtSet)$('#aAt').value=effF(k,'')});
 $('#aNowB').onclick=()=>{$('#aAt').value=nowHM();aAtSet=true};
-$('#aShiftB').onclick=()=>{const k=$('#aWho').value;$('#aAt').value=k?effF(k,''):($('#fShift').value=='2nd'?'14:30':S1AT($('#fDay').value));aAtSet=true};
+$('#aShiftB').onclick=()=>{const k=$('#aWho').value;$('#aAt').value=k?effF(k,''):($('#fShift').value=='2nd'?S2AT($('#fDay').value):S1AT($('#fDay').value));aAtSet=true};
 $('#aFix').onclick=async ev=>{ev.preventDefault();const d=$('#fDay').value||today,r=(fStn&&fStn.r)||{},ch={};
   for(const tr of $('#aHist').querySelectorAll('tr[data-k]')){const k=tr.dataset.k,i=+tr.dataset.i,f=tr.querySelector('.hf').value,t=tr.querySelector('.ht').value;
     if(!f)return show('Every row needs a start time.');if(t&&t<=f)return show((EMP[k]||{}).name+': the time they left has to be after they started.');
