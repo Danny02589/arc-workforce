@@ -12,7 +12,9 @@ const [repo, day, shift] = process.argv.slice(2);
 if (!repo || !/^\d{4}-\d{2}-\d{2}$/.test(day || '') || !['1st', '2nd'].includes(shift)) { console.error('usage: carry-stations.js <repo> <YYYY-MM-DD> <1st|2nd>'); process.exit(1); }
 const rd = p => { try { return JSON.parse(fs.readFileSync(path.join(repo, p), 'utf8')); } catch (e) { return {}; } };
 const emp = rd('data/emp.json'), att = rd('data/att/' + day.slice(0, 7) + '.json');
-const SPLIT = '14:30', startOf = e => (e && e.shift == '2nd') ? '14:30' : '06:00';
+// Week of Dec 28, 2026 (through Jan 3): 1st shift from 4:00 AM, 2nd shift from 11:30 AM
+const WK1228 = day >= '2026-12-28' && day <= '2027-01-03';
+const SPLIT = '14:30', startOf = e => (e && e.shift == '2nd') ? (WK1228 ? '11:30' : '14:30') : (WK1228 ? '04:00' : '06:00');
 const segOf = a => !a ? [] : Array.isArray(a.seg) && a.seg.length ? a.seg : a.st ? (a.st2 && a.at ? [[String(a.st), a.fr || '', a.at], [String(a.st2), a.at, '']] : [[String(a.st), a.fr || '', a.at || '']]) : [];
 // station files for this month and the one before
 const ym = day.slice(0, 7), prevYm = (() => { const [y, m] = ym.split('-').map(Number); return m == 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); })();

@@ -132,11 +132,14 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const hlab=h=>{h=((h%24)+24)%24;return (h%12||12)+(h<12?' AM':' PM')};
 // 2nd shift starts at SPLIT (minutes after midnight; Austin 2:30 PM). Hours run from that minute past the hour: bucket h = h:30 to (h+1):30
 // One-day shift change: Dec 24, 2026 1st shift ends and 2nd starts at 11:00 AM
-const SPLITOF=d=>d=='2026-12-24'?660:870,S2AT=d=>d=='2026-12-24'?'11:00':'14:30';
+// Week of Dec 28, 2026 (through Jan 3): 1st shift 4:00 AM - 2:30 PM, 2nd shift starts 11:30 AM (10.5-hour shifts).
+// The shifts overlap, so the 1st/2nd split for counts stays at 2:30 PM (1st shift's end); 2nd shift people show on their stations from 11:30.
+const WK1228=d=>d>='2026-12-28'&&d<='2027-01-03';
+const SPLITOF=d=>d=='2026-12-24'?660:870,S2AT=d=>d=='2026-12-24'?'11:00':WK1228(d)?'11:30':'14:30',S1END=d=>d=='2026-12-24'?'11:00':'14:30';
 let SPLIT=870,HOFF=SPLIT%60;const blab=h=>{h=((h%24)+24)%24;return (h%12||12)+(HOFF?':'+String(HOFF).padStart(2,'0'):'')+(h<12?' AM':' PM')};
 // 1st shift's books-per-hour chart runs on the hour from the shift start (scans before it count in the first hour)
-// 1st shift starts at 6 AM, except the week of Dec 21, 2026 (10-hour shifts from 4 AM)
-const S1AT=d=>d>='2026-12-21'&&d<='2026-12-27'?'04:00':'06:00';let FIRST_START=6;
+// 1st shift starts at 6 AM, except the weeks of Dec 21 and Dec 28, 2026 (shifts from 4 AM)
+const S1AT=d=>(d>='2026-12-21'&&d<='2026-12-27')||WK1228(d)?'04:00':'06:00';let FIRST_START=6;
 const UPD_NOTE='Next update at half past',FIRST_UPD='7:30 AM';
 // A work day runs 4 AM to 4 AM: 2nd shift scans until about 2 AM, and those count on the day the shift started
 // (the scan data keeps them as minutes past 1440). So the screen keeps showing the shift's day until 4 AM.
@@ -167,7 +170,7 @@ const nameFs=(n,s,w)=>Math.round(Math.max(11,Math.min(s*.3,((w||s*1.55)*.86)/(Ma
 const shortName=n=>{const p=String(n||'').trim().split(/\s+/);return p.length>1?p[0]+' '+p[p.length-1][0]+'.':p[0]||''};
 function whoOn(st){if(!SHOW_NAMES)return '';const live=day==WD(new Date()),nm=wMin(new Date());let best=null;
   for(const [k,v] of Object.entries(STNR))for(const [s2,f,t] of segOf(v)){if(String(s2)!=String(st))continue;
-    const s2=S2AT(day),ef=f||((EMPS[k]||{}).shift=='2nd'?s2:S1AT(day)),te=t||((EMPS[k]||{}).shift!='2nd'&&ef<s2?s2:'');if(live&&(hmM(ef)>nm||(te&&hmM(te)<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
+    const s2=S2AT(day),e1=S1END(day),ef=f||((EMPS[k]||{}).shift=='2nd'?s2:S1AT(day)),te=t||((EMPS[k]||{}).shift!='2nd'&&ef<e1?e1:'');if(live&&(hmM(ef)>nm||(te&&hmM(te)<=nm)))continue;if(!best||ef>best.f)best={k,f:ef}}
   return best&&EMPS[best.k]?shortName(EMPS[best.k].name):''}
 function sub(){unsub&&unsub();unsub2&&unsub2();TRC=null;STNR={};unsub=db.doc('trc/'+day).onSnapshot(s=>{TRC=s.exists?s.data():null;msg('');render()},e=>msg('Could not load scans: '+e.message));
   if(SHOW_NAMES)unsub2=db.doc('stn/'+day).onSnapshot(s=>{STNR=(s.exists&&s.data().r)||{};render()},()=>{});render()}
